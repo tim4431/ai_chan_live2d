@@ -4,12 +4,33 @@ import argparse
 from pathlib import Path
 import numpy as np
 from lesson import Lesson
-from perform import FPS, Stage, performance, envelope
+from perform import DEFAULT_MODEL, FPS, Stage, performance, envelope
+
+
+def check_star_pupils(stage):
+    # Track the warm white core separately from the cool white catchlight.
+    pose = performance(0, idle=True)
+    pose.update(AngleX=0, AngleY=0, AngleZ=0, EyeBallY=0)
+
+    def measure(direction, sparkle):
+        img = np.asarray(stage.draw({**pose, "EyeBallX": direction, "Sparkle": sparkle}))
+        result = []
+        for center in (460, 636):
+            r, g, b = img[525:563, center - 28 : center + 28, :3].transpose(2, 0, 1)
+            _, x = np.nonzero((r > 246) & (g > 237) & (b < 242))
+            assert len(x) > 150, "Missing star pupil"
+            result.append((x.mean(), len(x)))
+        return np.array(result)
+
+    neutral, bright = measure(0, 0), measure(0, 1)
+    assert np.all(bright[:, 1] > neutral[:, 1] * 1.12)
+    assert np.all(np.abs(bright[:, 0] - neutral[:, 0]) < 1)
+    assert np.all(measure(0.65, 0)[:, 0] - measure(-0.65, 0)[:, 0] > 12)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model", default="GPTChan", help="Cubism model folder")
+    parser.add_argument("--model", default=DEFAULT_MODEL, help="Cubism model folder")
     args = parser.parse_args()
     Path(".work").mkdir(exist_ok=True)
     stage = Stage(args.model)
@@ -51,6 +72,9 @@ def main():
         assert np.abs(gaze(1) - gaze(-1)).mean() < 0.15
         pose.update(EyeLOpen=1, EyeROpen=1)
         assert np.abs(gaze(1) - gaze(-1)).mean() > 2
+        if Path(args.model).name == "GPTChan-Dragon":
+            check_star_pupils(stage)
+            print("Verified persistent star pupils, dilation and gaze tracking.")
         print("Verified native mesh count, parameters, expressions, and iris clipping.")
     finally:
         stage.close()

@@ -8,11 +8,15 @@
 
 ![GPT 娘微笑与眨眼的动态预览](output/stills/preview.gif)
 
-## 两种瞳孔
+## 龙娘的星瞳
 
-![左边是默认版，右边是细竖瞳版，两张图截自同一时刻](output/stills/pupils.jpg)
+![四芒星瞳正面近景](output/stills/stars.jpg)
 
-左边的 `GPTChan` 使用椭圆瞳孔。右边的 [`GPTChan-Dragon`](output/stills/dragon.jpg) 使用细竖瞳，主高光移到瞳孔正上方。两版共用相同的动作、表情和口型。渲染时加 `--model GPTChan-Dragon` 即可切换。
+默认模型 [`GPTChan-Dragon`](output/stills/dragon.jpg) 在紫色虹膜中央保留暖白色四芒星。星瞳跟随视线，眨眼时由眼睑遮住，强调语气时随 `ParamSparkle` 轻微放大。张嘴说话时可见两颗小尖牙。
+
+![同一时刻的两种瞳孔，左边是椭圆瞳，右边是四芒星瞳](output/stills/pupils.jpg)
+
+上图左边是椭圆瞳版，右边是默认星瞳版。两版共用动作与语音时间轴。渲染时加 `--model GPTChan` 可以切换到椭圆瞳版。
 
 ## 样片《星星为什么会眨眼？》
 
@@ -22,10 +26,10 @@
 
 | 文件 | 用途 |
 | --- | --- |
-| [GPTChan-Starlight.mp4](https://github.com/tim4431/ai_chan_live2d/releases/download/v1.0.0/GPTChan-Starlight.mp4) | 横屏成片，1920 × 1080，H.264 和 AAC |
-| [GPTChan-Portrait.mp4](https://github.com/tim4431/ai_chan_live2d/releases/download/v1.0.0/GPTChan-Portrait.mp4) | 角色近景，1080 × 1080，星空底，无字幕 |
-| [GPTChan-Dragon.mp4](https://github.com/tim4431/ai_chan_live2d/releases/download/v1.0.0/GPTChan-Dragon.mp4) | 细竖瞳版近景，1080 × 1080，星空底，无字幕 |
-| [GPTChan-Alpha.webm](https://github.com/tim4431/ai_chan_live2d/releases/download/v1.0.0/GPTChan-Alpha.webm) | 同一段角色表演，1080 × 1080，VP9 透明通道和 Opus 配音 |
+| [GPTChan-Starlight.mp4](https://github.com/tim4431/ai_chan_live2d/releases/download/v1.0.0/GPTChan-Starlight.mp4) | 星瞳版横屏成片，1920 × 1080，H.264 和 AAC |
+| [GPTChan-Portrait.mp4](https://github.com/tim4431/ai_chan_live2d/releases/download/v1.0.0/GPTChan-Portrait.mp4) | 星瞳版近景，1080 × 1080，星空底，无字幕 |
+| [GPTChan-Oval.mp4](https://github.com/tim4431/ai_chan_live2d/releases/download/v1.0.0/GPTChan-Oval.mp4) | 椭圆瞳版近景，1080 × 1080，星空底，无字幕 |
+| [GPTChan-Alpha.webm](https://github.com/tim4431/ai_chan_live2d/releases/download/v1.0.0/GPTChan-Alpha.webm) | 星瞳版透明角色，1080 × 1080，VP9 透明通道和 Opus 配音 |
 | [GPTChan-Starlight.srt](https://github.com/tim4431/ai_chan_live2d/releases/download/v1.0.0/GPTChan-Starlight.srt) | 单独字幕，适合叠加到角色近景 |
 | [GPTChan-Starlight.png](https://github.com/tim4431/ai_chan_live2d/releases/download/v1.0.0/GPTChan-Starlight.png) | 讲解封面 |
 | [story.wav](art/story.wav) | 24 kHz 单声道原始合成旁白 |
@@ -54,7 +58,7 @@
 ```bash
 .venv/bin/python src/perform.py --lesson --out output/GPTChan-Starlight.mp4
 .venv/bin/python src/perform.py --character --out output/GPTChan-Portrait.mp4
-.venv/bin/python src/perform.py --character --model GPTChan-Dragon --out output/GPTChan-Dragon.mp4
+.venv/bin/python src/perform.py --character --model GPTChan --out output/GPTChan-Oval.mp4
 .venv/bin/python src/perform.py --character --out output/GPTChan-Alpha.webm
 ```
 
@@ -63,7 +67,7 @@
 - 角色参考自[蓝色大肥鱼档案馆的 ChatGPT 娘](https://fisharchive.cc/characters#chatgpt-full)。本项目为非官方同人作品。角色设计及原画归原作者所有。发布或商用时请另行核实相关授权。
 - 以全身和 Q 版立绘为参考，用图像生成工具绘制正面胸像并得到无五官的底图 `art/Base.png`。运行 `src/parts.mjs` 生成分层 SVG。眉毛、眼白、虹膜、眼线和口型独立绘制。没有用 Nano Banana 自动拆图。
 - `src/rig.py` 从部件生成 19 个网格、22 个参数和 2000 × 2000 的分层 PSD。头和身体使用带区域权重的连续网格，眼白充当虹膜遮罩。SVG 记录部件布局，实际遮罩在 Cubism 里生效。PSD 和 SVG 也随 Release 的工程压缩包提供。
-- `GPTChan/GPTChan.model3.json` 是入口。模型目录含 .moc3、贴图、头发物理参数、四个表情和待机动作。使用 Cubism Core 加载并离屏渲染，针对正面讲解和小角度转头设计。未提供 Cubism Editor 的 .cmo3。
+- 星瞳版的入口是 `GPTChan-Dragon/GPTChan-Dragon.model3.json`，椭圆瞳版的入口是 `GPTChan/GPTChan.model3.json`。模型目录含 .moc3、贴图、头发物理参数、四个表情和待机动作。使用 Cubism Core 加载并离屏渲染，针对正面讲解和小角度转头设计。未提供 Cubism Editor 的 .cmo3。
 - 表情参考 Live2D 官方 [Mao 表情](https://github.com/Live2D/CubismWebSamples/tree/develop/Samples/Resources/Mao/expressions)与 [Hiyori 动作](https://github.com/Live2D/CubismWebSamples/tree/develop/Samples/Resources/Hiyori/motions)的参数设置。眼睑开合与笑眼弧度可独立调节。讲解时视线先移向示意图，头部稍后跟随。
 - `src/perform.py` 根据音量和频段能量估计嘴形及开口幅度，未做逐音素对齐。
 - 调研了 [live2d-forge](https://github.com/pengx17/live2d-forge) 的 Nano Banana 3 分层与 .k2d 输出，以及 [image2live2d](https://github.com/Wzhang3912/image2live2d) 的原生二进制导出。此项目使用自定义部件和形变网格，调用后者的 .moc3 写入器。未通过 Gemini 生成素材。中文语音使用 [Kokoro v1.1 中文版](https://k2-fsa.github.io/sherpa/onnx/tts/all/Chinese-English/kokoro-multi-lang-v1_1.html) 的 zf_007。
@@ -86,19 +90,19 @@ curl -fL https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/koko
 tar -xjf .work/kokoro.tar.bz2 -C .work
 ```
 
-仅修改部件和模型时需要 Node.js 及构建依赖。以下命令会更新部件布局、PSD 和运行时模型。若手工编辑了 SVG，请跳过生成 SVG 的第二条命令。
+仅修改部件和模型时需要 Node.js 及构建依赖。以下命令会更新星瞳版的部件布局、PSD 和运行时模型。若手工编辑了 SVG，请跳过生成 SVG 的第二条命令。
 
 ```bash
 uv pip install -r requirements-build.txt
-node src/parts.mjs
-.venv/bin/python src/rig.py
+node src/parts.mjs --dragon
+.venv/bin/python src/rig.py --dragon
 .venv/bin/python src/check.py
 ```
 
-要单独重建并验证细竖瞳版，请在安装构建依赖后运行以下命令。
+要单独重建并验证椭圆瞳版，请在安装构建依赖后运行以下命令。
 
 ```bash
-node src/parts.mjs --dragon
-.venv/bin/python src/rig.py --dragon
-.venv/bin/python src/check.py --model GPTChan-Dragon
+node src/parts.mjs
+.venv/bin/python src/rig.py
+.venv/bin/python src/check.py --model GPTChan
 ```

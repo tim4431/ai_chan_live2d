@@ -22,6 +22,9 @@ const silk=grad('silk',[['#bcb1d8'],['#cbbce3'],['#c9bddf']])
 const white=grad('white',[['#a294b4'],['#e4ddec'],['#fffbff'],['#fffaff'],['#ffeff3']])
 const jewel=grad('jewel',[['#231638'],['#39265d'],['#7950a5'],['#bd8ee3'],['#eed1ff'],['#fff5fb']])
 const lower=grad('lower',[['#fff7fa',.84],['#eedcff',.54],['#ffeaff',0]],true)
+const amethyst=grad('amethyst',[['#211737'],['#37275b'],['#6d559e'],['#ad87d9'],['#e2c5fc'],['#fff6ff']])
+const halo=grad('halo',[['#fff5c9',.56],['#fff3d8',.22],['#ffdcfd',0]],true)
+const dawn=grad('dawn',[['#fffdf9',.94],['#fbe5ff',.56],['#e3bdff',0]],true)
 const lashes=grad('lashes',[['#371636'],['#3f193b'],['#642744'],['#bf7076']])
 const pupil=grad('pupil',[['#1d1132'],['#30194b'],['#632f79',.9]])
 const lip=grad('lip',[['#6b2843'],['#a23e5a'],['#e37787']])
@@ -39,20 +42,21 @@ function eye(side){
   part('Brow',path('M443 524 C473 501 513 487 551 493 Q562 497 552 499 C520 494 487 500 443 524Z','#8b5683b5')+
     path('M482 504 Q518 488 552 495','none','#745074',1.5))
   part('Sclera',path('M450 593 Q508 545 583 597 Q576 641 522 642 Q467 643 450 593Z',white))
-  // Both pupils have the same lighting direction in world space.
-  // Narrow vertical pupil with a softer lower taper, centred catchlight.
-  const center=dragon
-    ? path('M530 588 C524.6 591 524.9 606 529.5 617 Q530 618 530.5 617 C535 607 535.3 591 530 588Z','#251338')
-    : oval(530,596,12,23,'#76439188')+oval(530,601,7.1,15.2,pupil)
-  const iris=oval(530,601,42,49,'#422350')+oval(530,602,40,47,jewel)+
+  // Keep the dragon's iris clear underneath the separately animated pupil.
+  const iris=dragon
+    ? oval(530,601,42,49,'#392353')+oval(530,602,40,47,amethyst)+
+      oval(530,629,39,25,dawn)+
+      path('M490 606 l6 -2 M493 618 l5 2 M563 616 l6 -2','none','#fff3fead',1.6)+
+      oval(517,585,1.8,1.8,'#eadcff66')
+    : oval(530,601,42,49,'#422350')+oval(530,602,40,47,jewel)+
     path('M492 602 Q501 619 510 603 L512 617 L524 612 L540 616 L550 605 L559 610 L568 594 Q562 645 530 647 Q498 646 492 602','#edc7ff72')+
-    center+oval(530,635,34,18,lower)+
+    oval(530,596,12,23,'#76439188')+oval(530,601,7.1,15.2,pupil)+oval(530,635,34,18,lower)+
     path('M499 615 l5 6 M508 625 l6 4 M554 625 l5 -5 M542 632 l2 -4','none','#ffebfa',1.7)+
     path('M491 599 Q510 582 531 599 Q549 582 569 595 Q565 556 530 556 Q496 556 491 599','#3519445c')+
-    oval(506,602,5,3,'#e0beff8f')+oval(551,601,8,4,'#caa0f678')
-  const light=dragon?oval(530,589,6.5,6.4,'#fffaff'):oval(right?521:539,585,7.4,7.2,'#fffaff')
-  part('Iris',iris+light+
-       oval(right?515:545,595,2.4,2.4,'#ffffff')+oval(right?556:504,621,4,2.8,'#fffaff'))
+    oval(506,602,5,3,'#e0beff8f')+oval(551,601,8,4,'#caa0f678')+
+    oval(right?521:539,585,7.4,7.2,'#fffaff')+
+    oval(right?515:545,595,2.4,2.4,'#ffffff')+oval(right?556:504,621,4,2.8,'#fffaff')
+  part('Iris',iris)
   part('Lash',path('M413 588 Q432 590 458 577 L438 570 Q457 574 478 567 Q472 565 465 555 Q481 565 500 562 C540 558 571 575 589 601 C555 575 496 571 457 597 Q460 613 472 625 Q454 613 446 597Z',lashes)+
     path('M443 589 Q507 551 572 585 Q520 561 469 581Z','#9862917e')+
     path('M460 564 Q528 531 571 565 Q526 537 460 564Z','#bd6c7aab')+
@@ -60,7 +64,12 @@ function eye(side){
     path('M510 566 l10 -1 M528 566 l3 1','none','#dfc7ee91',1.8))
   part('Waterline',path('M474 630 Q497 648 563 635 Q519 647 490 640 l-6 5 2 -6 Q479 636 474 630','#c67b89')+
     path('M498 641 l-4 5 M509 642 l-3 4','none','#b87580',1.25)+oval(548,641,6,1.6,'#fffaff'))
-  part('Glimmer',path('M548 598 Q550 609 560 610 Q550 612 548 623 Q546 612 536 610 Q546 609 548 598','#fff6dc')+oval(506,589,2.4,2.4,'#fff7e4'),true)
+  // Reuse the first portrait's four-point star and small round catchlight.
+  const star=oval(531,607,28,31,halo)+
+    path('M531 585 q3 18 17 21 q-14 3 -17 22 q-4 -19 -17 -22 q14 -3 17 -21 Z','#fff9e3','#fffdf5',1)+
+    oval(532,591,6.2,6.2,'#feffff')
+  const glint=path('M548 598 Q550 609 560 610 Q550 612 548 623 Q546 612 536 610 Q546 609 548 598','#fff6dc')+oval(506,589,2.4,2.4,'#fff7e4')
+  part('Glimmer',dragon?star:glint,!dragon)
 }
 eye('R')
 eye('L')
@@ -68,9 +77,13 @@ eye('L')
 add('MouthOpen',path('M606 717 C618 712 624 714 639 714 C653 714 662 712 672 717 C668 739 654 751 639 751 C621 751 610 737 606 717Z',lip,'#843149',2.3)+
   path('M614 732 Q634 719 664 733 Q654 749 639 749 Q623 748 614 732',tongue)+
   path('M610 717 Q639 713 668 717 L664 720 Q638 718 614 721Z','#fff3f2')+
+  (dragon?path('M616 719 Q619 724 621 727 Q623 726 625 718 M653 718 Q655 724 657 727 Q660 725 662 719','#fff3f2'):'')+
   oval(628,733,4.2,1.5,'#ffdbcb'),true)
-add('MouthLine',path('M618 719 Q630 724 640 722 Q651 724 660 719 Q653 726 640 724 Q630 727 618 719Z','#70243e')+
-  path('M621 720 L617 718 M657 720 L661 718','none','#9a565d',1.7))
+add('MouthLine',dragon
+  ? path('M613 719 Q638 726 666 719 Q651 726 639 726 Q628 726 613 719Z','#80334d')+
+    path('M614 719 Q637 726 665 719','none','#9f5865',1.3)
+  : path('M618 719 Q630 724 640 722 Q651 724 660 719 Q653 726 640 724 Q630 727 618 719Z','#70243e')+
+    path('M621 720 L617 718 M657 720 L661 718','none','#9a565d',1.7))
 add('LipLight',oval(640,730,8,1.9,'#fffcfd')+oval(640,734,5,1,'#efaaad76'))
 const svg=`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1000" height="1000" stroke-linecap="round" stroke-linejoin="round"><defs>${defs.join('')}</defs>\n${groups.join('\n')}</svg>`
 writeFileSync(dragon?'art/GPTChan-Dragon.svg':'art/GPTChan.svg',svg)

@@ -18,10 +18,11 @@ import live2d
 FF = imageio_ffmpeg.get_ffmpeg_exe()
 FPS = 30
 SIZE = 1080
+DEFAULT_MODEL = "GPTChan-Dragon"
 
 
 class Stage:
-    def __init__(self, folder="GPTChan", n=SIZE):
+    def __init__(self, folder=DEFAULT_MODEL, n=SIZE):
         self.n = n
         pg.display.init()
         pg.display.gl_set_attribute(pg.GL_ALPHA_SIZE, 8)
@@ -316,7 +317,7 @@ def run():
     from argparse import ArgumentParser
 
     parser = ArgumentParser()
-    parser.add_argument("--model", default="GPTChan")
+    parser.add_argument("--model", default=DEFAULT_MODEL)
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--audio", type=Path, help="Speech file accepted by FFmpeg")
     source.add_argument("--text", type=Path, help="UTF-8 script, one sentence per line")

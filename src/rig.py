@@ -155,9 +155,15 @@ def pose(n, x, y, p):
                 - (u - 499) * 0.29 * p["Brow" + side + "Angle"]
             )
         elif n.startswith(("Iris", "Glimmer")):
+            if n.startswith("Glimmer") and NAME == "GPTChan-Dragon":
+                # For this model Sparkle dilates the pupil about the iris centre.
+                # Only the eyelid mask can hide the star.
+                x = x + (x - (531 if side == "R" else 743)) * 0.19 * p["Sparkle"]
+                y = y + (v - 606) * 0.14 * p["Sparkle"]
+            else:
+                opacity = p.get("Sparkle", 1.0)
             x = x + 15 * p["EyeBallX"]
             y = y - 9 * p["EyeBallY"]
-            opacity = p.get("Sparkle", 1.0)
         else:
             opened = p["Eye" + side + "Open"]
             smile = p["Eye" + side + "Smile"]
@@ -167,9 +173,12 @@ def pose(n, x, y, p):
             if n.startswith("Sclera"):
                 # At closure the mask contracts onto the lash contour. The iris
                 # itself never flattens, even on the last frame of the blink.
+                # Extra eye opening lifts the top lid only. Align the mask's
+                # lower edge to the waterline at both normal and wide poses.
                 y = (
                     shut
-                    + (v - shut) * max(0.01, opened)
+                    + (v - shut) * min(1.0, max(0.01, opened))
+                    + np.minimum(0, v - shut) * max(0.0, opened - 1.0)
                     - smile * opened * 9 * arch
                     + dy
                 )
@@ -485,7 +494,9 @@ def build():
     psd = PSDImage.new("RGBA", (2000, 2000))
     for n, b, img in data:
         layer = psd.create_pixel_layer(img, name=n, top=b[1], left=b[0])
-        layer.visible = n not in ("Blush", "MouthOpen", "GlimmerL", "GlimmerR")
+        layer.visible = n not in ("Blush", "MouthOpen") and (
+            not n.startswith("Glimmer") or NAME == "GPTChan-Dragon"
+        )
         if n.startswith(("Iris", "Glimmer")):
             layer.clipping = True
     psd.save("art/" + NAME + ".psd")
@@ -493,7 +504,7 @@ def build():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--dragon", action="store_true", help="Build the separate vertical-pupil variant")
+    parser.add_argument("--dragon", action="store_true", help="Build the four-pointed star pupil model")
     if parser.parse_args().dragon:
         NAME = "GPTChan-Dragon"
         OUT = Path(NAME)
