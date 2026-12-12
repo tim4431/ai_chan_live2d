@@ -21,6 +21,7 @@ def main():
         assert set(m.GetExpressions()) == {"Joy", "Smile", "Starry", "Think"}
         amp, form = envelope("art/story.wav")
         assert amp.min() == 0 and amp.max() > 0.6
+        assert performance(7.1, 0, 0, True)["MouthOpenY"] == 0
         limits = {
             k[5:]: (m.GetParamMinById(k), m.GetParamMaxById(k)) for k in stage.ids
         }

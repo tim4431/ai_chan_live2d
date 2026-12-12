@@ -217,7 +217,7 @@ def performance(t, amp=0, form=0, story=False, idle=False):
         BrowRY=raised - 0.23 * inquiry - 0.31 * wink + 0.16 * soft,
         BrowLAngle=0.48 * inquiry - 0.34 * focus + 0.19 * happy,
         BrowRAngle=0.32 * inquiry - 0.24 * focus + 0.17 * happy,
-        MouthOpenY=min(1, 0.94 * amp + 0.045 * happy),
+        MouthOpenY=min(1, (0.94 + 0.045 * happy) * amp),
         MouthForm=shape,
         Round=max(0, min(1, (-form - 0.01) * 1.42 + 0.19 * inquiry - 0.22 * happy))
         * min(1, 4 * amp),
