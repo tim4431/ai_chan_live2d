@@ -2,22 +2,30 @@
 
 从一段录音或一份中文讲稿生成口播视频。可以输出带字幕的星空背景 MP4，也可以输出带透明通道的 WebM，方便叠加到课件和录屏上。
 
-此分支先提供源代码和操作说明。模型和样片素材需单独准备。要运行视频渲染，在 `GPTChan/` 中放入对应的 Cubism 运行时模型、贴图与配置。要重建本项目的模型，需使用与部件坐标匹配的 1254 × 1254 透明底图 `art/Base.png`，这是去除五官后便于独立绑定的正面胸像。
+![角色表情，从平静、好奇到闭眼笑和眨眼](output/stills/expressions.jpg)
+
+[下载分层工程 ZIP](https://github.com/tim4431/ai_chan_live2d/releases/download/v1.0.0/GPTChan-Project.zip) · [全部下载](https://github.com/tim4431/ai_chan_live2d/releases/latest) · [环境安装](#在新机器恢复)
+
+![GPT 娘微笑与眨眼的动态预览](output/stills/preview.gif)
 
 ## 样片《星星为什么会眨眼？》
 
-示例使用同一段约 27.63 秒的中文语音和 30 fps 的时间轴。
+![大气折射示意和角色讲解](output/stills/lesson.jpg)
+
+从下表下载三条视频，或用下方命令重新生成。视频采用相同的 27.63 秒时间轴、30 fps，共 829 帧。
 
 | 文件 | 用途 |
 | --- | --- |
-| `output/GPTChan-Starlight.mp4` | 横屏成片，1920 × 1080，H.264 和 AAC |
-| `output/GPTChan-Portrait.mp4` | 角色近景，1080 × 1080，星空底，无字幕 |
-| `output/GPTChan-Alpha.webm` | 同一段角色表演，1080 × 1080，VP9 透明通道和 Opus 配音 |
-| `output/GPTChan-Starlight.srt` | 单独字幕，适合叠加到角色近景 |
-| `output/GPTChan-Starlight.png` | 讲解封面 |
-| `art/story.wav` | 24 kHz 单声道原始合成旁白 |
+| [GPTChan-Starlight.mp4](https://github.com/tim4431/ai_chan_live2d/releases/download/v1.0.0/GPTChan-Starlight.mp4) | 横屏成片，1920 × 1080，H.264 和 AAC |
+| [GPTChan-Portrait.mp4](https://github.com/tim4431/ai_chan_live2d/releases/download/v1.0.0/GPTChan-Portrait.mp4) | 角色近景，1080 × 1080，星空底，无字幕 |
+| [GPTChan-Alpha.webm](https://github.com/tim4431/ai_chan_live2d/releases/download/v1.0.0/GPTChan-Alpha.webm) | 同一段角色表演，1080 × 1080，VP9 透明通道和 Opus 配音 |
+| [GPTChan-Starlight.srt](https://github.com/tim4431/ai_chan_live2d/releases/download/v1.0.0/GPTChan-Starlight.srt) | 单独字幕，适合叠加到角色近景 |
+| [GPTChan-Starlight.png](https://github.com/tim4431/ai_chan_live2d/releases/download/v1.0.0/GPTChan-Starlight.png) | 讲解封面 |
+| [story.wav](art/story.wav) | 24 kHz 单声道原始合成旁白 |
 
 透明视频可叠在录屏、课件或其他背景上。部分播放器将透明区域显示为黑色，解码时需要支持 VP9 Alpha，例如 FFmpeg 的 libvpx-vp9 解码器。
+
+仓库已含运行时模型和示例配音。要编辑分层原稿，请下载 [GPTChan-Project.zip](https://github.com/tim4431/ai_chan_live2d/releases/download/v1.0.0/GPTChan-Project.zip)，其中包含 PSD、SVG、模型和渲染脚本。视频单独下载。
 
 ## 用自己的素材出片
 
@@ -46,7 +54,7 @@
 
 - 角色参考自[蓝色大肥鱼档案馆的 ChatGPT 娘](https://fisharchive.cc/characters#chatgpt-full)。本项目为非官方同人作品。角色设计及原画归原作者所有。发布或商用时请另行核实相关授权。
 - 以全身和 Q 版立绘为参考，用图像生成工具绘制正面胸像并得到无五官的底图 `art/Base.png`。运行 `src/parts.mjs` 生成分层 SVG。眉毛、眼白、虹膜、眼线和口型独立绘制。没有用 Nano Banana 自动拆图。
-- `src/rig.py` 从部件生成 19 个网格、22 个参数和 2000 × 2000 的分层 PSD。头和身体使用带区域权重的连续网格，眼白充当虹膜遮罩。SVG 记录部件布局，实际遮罩在 Cubism 里生效。可在本地构建 PSD 和 SVG。
+- `src/rig.py` 从部件生成 19 个网格、22 个参数和 2000 × 2000 的分层 PSD。头和身体使用带区域权重的连续网格，眼白充当虹膜遮罩。SVG 记录部件布局，实际遮罩在 Cubism 里生效。PSD 和 SVG 也随 Release 的工程压缩包提供。
 - `GPTChan/GPTChan.model3.json` 是入口。模型目录含 .moc3、贴图、头发物理参数、四个表情和待机动作。使用 Cubism Core 加载并离屏渲染，针对正面讲解和小角度转头设计。未提供 Cubism Editor 的 .cmo3。
 - 表情参考 Live2D 官方 [Mao 表情](https://github.com/Live2D/CubismWebSamples/tree/develop/Samples/Resources/Mao/expressions)与 [Hiyori 动作](https://github.com/Live2D/CubismWebSamples/tree/develop/Samples/Resources/Hiyori/motions)的参数设置。眼睑开合与笑眼弧度可独立调节。讲解时视线先移向示意图，头部稍后跟随。
 - `src/perform.py` 根据音量和频段能量估计嘴形及开口幅度，未做逐音素对齐。
@@ -60,6 +68,7 @@
 uv venv --python 3.12 .venv
 uv pip install -r requirements.txt
 mkdir -p .work output
+.venv/bin/python src/check.py
 ```
 
 仅从文字合成新旁白时需要以下语音模型。使用现有录音或示例 WAV 可跳过。
@@ -67,7 +76,6 @@ mkdir -p .work output
 ```bash
 curl -fL https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-multi-lang-v1_1.tar.bz2 -o .work/kokoro.tar.bz2
 tar -xjf .work/kokoro.tar.bz2 -C .work
-.venv/bin/python src/voice.py
 ```
 
 仅修改部件和模型时需要 Node.js 及构建依赖。以下命令会更新部件布局、PSD 和运行时模型。若手工编辑了 SVG，请跳过生成 SVG 的第二条命令。
