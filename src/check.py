@@ -1,5 +1,6 @@
 """Check the native Cubism model, its performance curves and sampled poses."""
 
+import argparse
 from pathlib import Path
 import numpy as np
 from lesson import Lesson
@@ -7,8 +8,11 @@ from perform import FPS, Stage, performance, envelope
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--model", default="GPTChan", help="Cubism model folder")
+    args = parser.parse_args()
     Path(".work").mkdir(exist_ok=True)
-    stage = Stage()
+    stage = Stage(args.model)
     scene = Lesson()
     try:
         m = stage.m

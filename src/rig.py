@@ -1,5 +1,6 @@
 """Build a native Cubism 3 bundle from named SVG groups on a 1000-unit stage."""
 
+import argparse
 from types import SimpleNamespace
 from image2live2d.irr.schema import PhysicsRig
 from image2live2d.backends.live2d.physics3 import physics3
@@ -23,7 +24,6 @@ from image2live2d.backends.live2d.moc3_binary import write_moc3
 
 NAME = "GPTChan"
 OUT = Path(NAME)
-OUT.mkdir(exist_ok=True)
 SCALE = 2
 SIZE = 4096
 
@@ -354,6 +354,7 @@ def idle():
 
 
 def build():
+    OUT.mkdir(exist_ok=True)
     data = list(layers())
     for c in "LR":
         item = next(row for row in data if row[0] == "Glimmer" + c)
@@ -491,4 +492,9 @@ def build():
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dragon", action="store_true", help="Build the separate vertical-pupil variant")
+    if parser.parse_args().dragon:
+        NAME = "GPTChan-Dragon"
+        OUT = Path(NAME)
     build()

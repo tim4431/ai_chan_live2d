@@ -11,3 +11,9 @@ done
 "$ffmpeg_bin" -loglevel error -y -ss 16 -i output/GPTChan-Starlight.mp4 -frames:v 1 -q:v 2 output/stills/lesson.jpg
 "$ffmpeg_bin" -loglevel error -y -i "$portrait" -vf "select='eq(n,4)+eq(n,96)+eq(n,150)+eq(n,213)+eq(n,480)+eq(n,790)',crop=940:940:70:10,scale=500:500:flags=lanczos,tile=3x2:padding=3:color=0x8493ab" -frames:v 1 -q:v 2 output/stills/expressions.jpg
 "$ffmpeg_bin" -loglevel error -y -ss 23.8 -t 3.82 -i "$portrait" -filter_complex "fps=14,scale=400:400:flags=lanczos,split[pre][pal];[pal]palettegen=stats_mode=diff[p];[pre][p]paletteuse=dither=bayer:bayer_scale=3" -loop 0 output/stills/preview.gif
+if test -f output/GPTChan-Dragon.mp4; then
+  "$ffmpeg_bin" -loglevel error -y -ss 3.12 -i "$portrait" -ss 3.12 -i output/GPTChan-Dragon.mp4 -filter_complex \
+    '[0:v]crop=484:300:308:390[left];[1:v]crop=484:300:308:390[right];[left][right]hstack' \
+    -frames:v 1 -q:v 1 output/stills/pupils.jpg
+  "$ffmpeg_bin" -loglevel error -y -ss 0.12 -i output/GPTChan-Dragon.mp4 -frames:v 1 -q:v 2 output/stills/dragon.jpg
+fi

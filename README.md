@@ -8,16 +8,23 @@
 
 ![GPT 娘微笑与眨眼的动态预览](output/stills/preview.gif)
 
+## 两种瞳孔
+
+![左边是默认版，右边是细竖瞳版，两张图截自同一时刻](output/stills/pupils.jpg)
+
+左边的 `GPTChan` 使用椭圆瞳孔。右边的 [`GPTChan-Dragon`](output/stills/dragon.jpg) 使用细竖瞳，主高光移到瞳孔正上方。两版共用相同的动作、表情和口型。渲染时加 `--model GPTChan-Dragon` 即可切换。
+
 ## 样片《星星为什么会眨眼？》
 
 ![大气折射示意和角色讲解](output/stills/lesson.jpg)
 
-从下表下载三条视频，或用下方命令重新生成。视频采用相同的 27.63 秒时间轴、30 fps，共 829 帧。
+四条视频共用一段 27.63 秒的中文旁白，每秒 30 帧，共 829 帧。
 
 | 文件 | 用途 |
 | --- | --- |
 | [GPTChan-Starlight.mp4](https://github.com/tim4431/ai_chan_live2d/releases/download/v1.0.0/GPTChan-Starlight.mp4) | 横屏成片，1920 × 1080，H.264 和 AAC |
 | [GPTChan-Portrait.mp4](https://github.com/tim4431/ai_chan_live2d/releases/download/v1.0.0/GPTChan-Portrait.mp4) | 角色近景，1080 × 1080，星空底，无字幕 |
+| [GPTChan-Dragon.mp4](https://github.com/tim4431/ai_chan_live2d/releases/download/v1.0.0/GPTChan-Dragon.mp4) | 细竖瞳版近景，1080 × 1080，星空底，无字幕 |
 | [GPTChan-Alpha.webm](https://github.com/tim4431/ai_chan_live2d/releases/download/v1.0.0/GPTChan-Alpha.webm) | 同一段角色表演，1080 × 1080，VP9 透明通道和 Opus 配音 |
 | [GPTChan-Starlight.srt](https://github.com/tim4431/ai_chan_live2d/releases/download/v1.0.0/GPTChan-Starlight.srt) | 单独字幕，适合叠加到角色近景 |
 | [GPTChan-Starlight.png](https://github.com/tim4431/ai_chan_live2d/releases/download/v1.0.0/GPTChan-Starlight.png) | 讲解封面 |
@@ -25,7 +32,7 @@
 
 透明视频可叠在录屏、课件或其他背景上。部分播放器将透明区域显示为黑色，解码时需要支持 VP9 Alpha，例如 FFmpeg 的 libvpx-vp9 解码器。
 
-仓库已含运行时模型和示例配音。要编辑分层原稿，请下载 [GPTChan-Project.zip](https://github.com/tim4431/ai_chan_live2d/releases/download/v1.0.0/GPTChan-Project.zip)，其中包含 PSD、SVG、模型和渲染脚本。视频单独下载。
+仓库已含运行时模型和示例配音。要编辑分层原稿，请下载 [GPTChan-Project.zip](https://github.com/tim4431/ai_chan_live2d/releases/download/v1.0.0/GPTChan-Project.zip)，其中包含两版模型各自的 PSD、SVG、贴图和共用的渲染脚本。视频单独下载。
 
 ## 用自己的素材出片
 
@@ -42,11 +49,12 @@
 .venv/bin/python src/perform.py --text art/story.txt --speaker 9 --speed 1.06 --out output/新口播.mp4
 ```
 
-普通 MP4 输出为正方形星空底，文稿模式会烧录逐句字幕。普通 WebM 输出为透明角色。若使用自己的录音，程序只分析声音，不转写字幕。复现原示例可用下面三条命令，示例的示意图和动作按原讲稿定时，换主题时需要改 `src/lesson.py` 和 `src/perform.py` 中的表演时间点。
+普通 MP4 输出为正方形星空底，文稿模式会烧录逐句字幕。普通 WebM 输出为透明角色。若使用自己的录音，程序只分析声音，不转写字幕。下面的命令可以复现四条样片。示意图和动作按原讲稿定时，换主题时需要改 `src/lesson.py` 和 `src/perform.py` 中的表演时间点。
 
 ```bash
 .venv/bin/python src/perform.py --lesson --out output/GPTChan-Starlight.mp4
 .venv/bin/python src/perform.py --character --out output/GPTChan-Portrait.mp4
+.venv/bin/python src/perform.py --character --model GPTChan-Dragon --out output/GPTChan-Dragon.mp4
 .venv/bin/python src/perform.py --character --out output/GPTChan-Alpha.webm
 ```
 
@@ -85,4 +93,12 @@ uv pip install -r requirements-build.txt
 node src/parts.mjs
 .venv/bin/python src/rig.py
 .venv/bin/python src/check.py
+```
+
+要单独重建并验证细竖瞳版，请在安装构建依赖后运行以下命令。
+
+```bash
+node src/parts.mjs --dragon
+.venv/bin/python src/rig.py --dragon
+.venv/bin/python src/check.py --model GPTChan-Dragon
 ```
