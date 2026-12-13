@@ -1,0 +1,26 @@
+{
+  "A": {
+    "title": "星图讲师",
+    "scene": "观星书房",
+    "look": "淡紫星瞳",
+    "motion": "自然讲解",
+    "style": {"tint": 0.0, "scales": 0, "blush": 0.08, "lid": 1.00, "star": 0.03},
+    "acting": {"drift": 0.70, "nod": 0.78, "tilt": 0, "chin": 0, "gaze": 0.94, "smile": 0.03, "spring": 0.83, "cycle": 4.5}
+  },
+  "B": {
+    "title": "月下白龙",
+    "scene": "月下山亭",
+    "look": "冰蓝星瞳 · 颊鳞",
+    "motion": "沉静从容",
+    "style": {"tint": -1.0, "scales": 0.97, "blush": 0.0, "lid": 0.88, "star": 0.35},
+    "acting": {"drift": 0.50, "nod": 0.58, "tilt": -4.2, "chin": 3.4, "gaze": 0.88, "smile": -0.11, "spring": 0.62, "cycle": 5.2}
+  },
+  "C": {
+    "title": "元气小龙",
+    "scene": "樱花露台",
+    "look": "桃粉星瞳 · 红晕",
+    "motion": "轻快活泼",
+    "style": {"tint": 0.96, "scales": 0, "blush": 0.42, "lid": 1.12, "star": 0.17},
+    "acting": {"drift": 1.14, "nod": 1.26, "tilt": 6.2, "chin": -1.7, "gaze": 1.04, "smile": 0.34, "spring": 1.20, "cycle": 3.8}
+  }
+}

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-Hans">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GPT 娘 · 试镜</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--mint:#93ebd9;--muted:#b8bbd1;--edge:#393d59}
+body{margin:0;background:radial-gradient(ellipse at top left,#292f54,transparent 63%),#121425;color:#f4f2ff;font-family:system-ui,"PingFang SC",sans-serif;min-height:100svh}
+main{max-width:1210px;width:94%;margin:auto;padding:3vmin 0 6vmin}
+header,footer,section,.line{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{margin:0 0 22px}h1{font-size:24px;letter-spacing:1px;margin:0}
+h1 span{color:var(--mint)}small,p,output{color:var(--muted);font-size:14px;line-height:1.7}
+section{align-items:start;gap:clamp(20px,3vw,52px)}
+figure{width:57%;margin:0;position:sticky;top:12px}
+#shot{aspect-ratio:1;position:relative;overflow:hidden;border-radius:22px;background:#292e44;box-shadow:0 22px 56px #0004;isolation:isolate}
+img{width:100%;display:block;position:absolute;inset:0;user-select:none}
+aside{flex:1;min-width:0}
+nav{display:flex;gap:6px;margin:12px 0 18px}
+button{border:1px solid var(--edge);border-radius:12px;background:#24283f;color:#e9e8ff;flex:1;padding:12px 6px;font:inherit;font-size:14px;cursor:pointer;transition:background .12s}
+button:hover{background:#404667}
+button[aria-pressed=true]{border-color:var(--mint);background:#203d46;color:#b4ffed}
+button:focus-visible,input:focus-visible{outline:3px solid #ffdc9e;outline-offset:2px}
+h2{font-size:16px;margin:0;font-weight:600}
+#all button{padding:14px 4px;font-weight:600}
+b{display:block;font-size:18px;color:var(--mint);margin-bottom:4px}
+.line{margin:0 0 20px;font-size:15px}input{width:18px;height:18px;vertical-align:middle;accent-color:var(--mint)}
+footer{border-top:1px solid var(--edge);padding-top:16px}
+#save{background:var(--mint);font-weight:650;color:#14303c;max-width:158px}
+output{font-family:monospace;font-size:18px;letter-spacing:2px;color:var(--mint)}
+#when button{padding:10px 3px}
+@media(max-width:810px){section{display:block}figure{width:100%;position:static}main{max-width:566px}h1{font-size:21px}header{margin:6px 0 12px}header small{font-size:12px}nav{margin:8px 0 14px}button{padding:10px 3px;font-size:13px}}
+</style>
+<main>
+<header><h1><span>✦</span> GPT 娘 · 试镜</h1><small>同一段旁白 · 四个瞬间</small></header>
+<section>
+<figure>
+<div id="shot"><img id="back" alt=""><img id="actor" alt="星瞳白龙的讲解预览"></div>
+<nav id="when" aria-label="表演时刻"></nav>
+</figure>
+<aside>
+<h2>整套预设</h2><nav id="all" aria-label="整套预设"></nav>
+<h2>眼睛与气色</h2><nav id="look" aria-label="眼睛与气色"></nav>
+<label class="line">脸颊鳞片 <input type="checkbox" id="scales"></label>
+<h2>表演</h2><nav id="motion" aria-label="表演"></nav>
+<h2>背景</h2><nav id="scene" aria-label="背景"></nav>
+<footer><output id="code" aria-live="polite"></output><button id="save">保存设置 ↓</button></footer>
+<p>代码依次表示外观、表演、背景。可以直接回复代码和鳞片开关，也可以保存 JSON 供离线渲染。预览使用 Live2D 实际渲染的四个时刻。</p>
+</aside>
+</section>
+</main>
+<script>
+const data=/*PREVIEWS*/null;
+const el=id=>document.getElementById(id);
+const keys=Object.keys(data.sets);
+const state={version:1,look:'A',motion:'A',scene:'A',scales:0};
+let tick=1;
+function refresh(){
+  const {look,motion,scene,scales}=state;
+  const all=(look===motion&&motion===scene&&data.sets[look].style.scales===scales)?look:'';
+  const selected={all,look,motion,scene,when:String(tick)};
+  for(const [id,key] of Object.entries(selected)){
+    for(const b of el(id).children)b.setAttribute('aria-pressed',String(b.value===key));
+  }
+  el('scales').checked=!!scales;
+  el('back').src=data.scenes[scene];
+  el('actor').src=data.frames[look+motion+Number(!!scales)][tick];
+  el('code').textContent=look+motion+scene+(scales?' · 有鳞':' · 无鳞');
+}
+function item(id,k,text,handler){
+ const b=document.createElement('button');
+ b.value=k;b.type='button';b.textContent=text;
+ b.onclick=()=>{handler();refresh()};el(id).append(b);return b;
+}
+for(const [i,k] of keys.entries()){
+ const group=data.sets[k];
+ const b=item('all',k,group.title,()=>Object.assign(state,{look:k,motion:k,scene:k,scales:group.style.scales}));
+ const letter=document.createElement('b');letter.textContent=k;b.prepend(letter);
+ item('look',k,['淡紫','冰蓝','桃粉'][i],()=>state.look=k);
+ for(const prop of ['motion','scene'])item(prop,k,group[prop],()=>state[prop]=k);
+}
+['平视','讲解','侧看','眨眼'].forEach((text,i)=>item('when',String(i),text,()=>tick=i));
+el('scales').onchange=()=>{state.scales=el('scales').checked ? 0.97 : 0;refresh()};
+el('save').onclick=()=>{
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));
+ a.download='GPTChan-'+state.look+state.motion+state.scene+(state.scales?'-scales':'')+'.json';
+ a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);
+};
+refresh();
+</script>
+</html>

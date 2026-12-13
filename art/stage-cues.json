@@ -1,0 +1,74 @@
+{
+  "seed": 24,
+  "accents": [
+    {"at": 0, "add": {"Sparkle": 0, "BrowLY": 0, "AngleZ": 0}},
+    {"at": 1.55, "add": {"Sparkle": 0}},
+    {"at": 1.8, "add": {"Sparkle": 0.27}},
+    {"at": 2.26, "add": {"Sparkle": 0}},
+    {"at": 2.6, "add": {"BrowLY": 0, "AngleZ": 0}},
+    {"at": 3.34, "add": {"BrowLY": 0.14, "AngleZ": -2.7}},
+    {"at": 3.94, "add": {"BrowLY": 0, "AngleZ": 0}},
+    {"at": 22.90, "add": {"Sparkle": 0}},
+    {"at": 23.90, "add": {"Sparkle": 0.18}},
+    {"at": 24.46, "add": {"Sparkle": 0}}
+  ],
+  "lines": [
+    {
+      "start": 0.42,
+      "end": 3.575,
+      "text": "为什么星星看起来一闪一闪的？",
+      "mood": "think"
+    },
+    {
+      "start": 3.905,
+      "end": 7.133,
+      "text": "试着隔着热气，看远处的灯。",
+      "mood": "neutral"
+    },
+    {
+      "start": 7.463,
+      "end": 10.295,
+      "text": "你会发现，灯光好像在抖动。",
+      "mood": "surprised"
+    },
+    {
+      "start": 10.625,
+      "end": 15.093,
+      "text": "星光穿过大气时，也会遇到流动的空气。",
+      "mood": "neutral"
+    },
+    {
+      "start": 15.423,
+      "end": 19.977,
+      "text": "不同温度的空气，让光线不停地改变方向。",
+      "mood": "think"
+    },
+    {
+      "start": 20.307,
+      "end": 23.358,
+      "text": "进入眼睛的光，时多时少。",
+      "mood": "neutral"
+    },
+    {
+      "start": 23.688,
+      "end": 26.671,
+      "text": "于是，星星就像在对你眨眼啦！",
+      "mood": "excited",
+      "wink": true
+    }
+  ],
+  "looks": [
+    {
+      "t": 4.8,
+      "dur": 1.25
+    },
+    {
+      "t": 11.2,
+      "dur": 1.6
+    },
+    {
+      "t": 17.1,
+      "dur": 1.5
+    }
+  ]
+}

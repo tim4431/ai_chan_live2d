@@ -24,6 +24,11 @@ from image2live2d.backends.live2d.moc3_binary import write_moc3
 
 NAME = "GPTChan"
 OUT = Path(NAME)
+ORAL_LAYERS = ("MouthTeeth", "MouthTongue", "MouthFangs")
+OPEN_LAYERS = ("MouthOpen", "MouthRim", *ORAL_LAYERS)
+IRIS_LAYERS = ("Iris", "Glimmer", "Ice", "Petal", "Reflection")
+EYE_LAYERS = ("Lash", "Sclera", "Waterline", "Brow", *IRIS_LAYERS)
+SPEECH_MODELS = ("GPTChan-Speech", "GPTChan-Stage")
 SCALE = 2
 SIZE = 4096
 
@@ -112,26 +117,96 @@ def bindings(name):
         use += ["Eye" + side + "Open", "Eye" + side + "Smile"]
     elif name.startswith("Brow"):
         use += ["Brow" + side + "Y", "Brow" + side + "Angle"]
-    elif name.startswith(("Iris", "Glimmer")):
+    elif name.startswith(IRIS_LAYERS):
         use += ["EyeBallX", "EyeBallY"]
         if name.startswith("Glimmer"):
             use += ["Sparkle"]
+        elif name.startswith(("Ice", "Petal")):
+            use += ["IrisTint"]
+        elif name.startswith("Reflection"):
+            use += ["CatchX", "CatchY"]
     if name.startswith(("Mouth", "Lip")):
         use += ["MouthOpenY", "MouthForm", "Round"]
     if name == "HeadBody":
         use += ["BodyAngleX", "Breath", "HairSide"]
     if name == "Drop":
-        use += ["HairSide"]
+        use += ["DropSwing" if NAME == "GPTChan-Stage" else "HairSide"]
     if name == "TopLock":
         use += ["HairFront"]
     if name == "Blush":
         use += ["Tere"]
+    if name == "Scales":
+        use += ["ScaleMark"]
     return use
 
 
 def smooth(v):
     q = np.clip(v, 0, 1)
     return q * q * (3 - 2 * q)
+
+
+def articulate(name, x, y, opening, form, rounding):
+    """Keep enamel attached to the upper jaw and reveal it through the lips."""
+    if name == "MouthLine":
+        corner = np.minimum(((x - 639) / 22) ** 2, 1.0)
+        width = (0.85 + 0.28 * form + 0.12 * opening) * (1 - 0.51 * rounding)
+        return 639 + (x - 639) * width, y - 8 * form * corner, max(0, 1 - opening / 0.13)
+
+    # The lip seal starts at y=722. U/O lower the corners and lift both
+    # sides of the upper lip less than I. Teeth retain their own dimensions.
+    scale = (0.79 + 0.2 * form + 0.15 * opening) * (1 - 0.65 * rounding)
+    top = 722 - opening * (9 + 5 * rounding) + rounding
+    bottom = 722 + opening * (27 + 5 * rounding) + rounding
+    show = min(1.0, opening / 0.13)
+    if name == "LipLight":
+        return x, bottom + (y - 722), 1
+    if name in ("MouthTeeth", "MouthFangs"):
+        # The top teeth are obscured as the lips purse. The mask also
+        # handles the tapered edges of the mouth during half-closures.
+        x = 639 + (x - 639) * 0.87
+        y = top + (y - 715) - 4 * rounding
+        if name == "MouthFangs":
+            # Reveal the tips gradually. Even in a narrow I they must
+            # never reach the lower lip or stretch to follow the tongue.
+            y -= max(0, 11 - 18 * opening)
+        show *= min(1.0, opening / 0.22) * (1 - rounding)
+    elif name == "MouthTongue":
+        x = 639 + (x - 639) * (0.94 - 0.21 * rounding)
+        y = bottom + (y - 751) + 20 * (1 - opening) + 4 * rounding
+        show *= min(1.0, opening / 0.5)
+    else:
+        x = 639 + (x - 639) * scale
+        y = top + (y - 715) * max(0.02, (bottom - top) / 36)
+    corner = np.minimum(((x - 639) / (34 * scale)) ** 2, 1)
+    y -= (1 - rounding) * (3 + 7 * form) * corner
+    # Shape an O without pinching the corners at the upper edge.
+    if name in ("MouthOpen", "MouthRim"):
+        y += 6 * rounding * opening * corner
+    return x, y, show
+
+
+def turn_face(name, x, y, tx, ty, yaw, pitch):
+    """Extra local relief for the portrait. Keep horns, hair and neck anchored."""
+    if name.startswith(EYE_LAYERS):
+        # Rotate the whole socket. Project the moving star, iris and aperture
+        # from the same frame so they remain registered right through a blink.
+        side = -1 if name.endswith("R") else 1
+        center = 637 + side * 120
+        turn = 0.46 * yaw
+        tx = tx + 46 * sin(turn) + (x - 637) * (cos(turn) - 1)
+        tx -= 0.055 * max(0, side * yaw) * (x - center)
+        ty += 0.046 * (x - 637) * yaw * pitch
+    elif name.startswith(("Mouth", "Lip")):
+        tx = tx + 34 * yaw + (x - 639) * (cos(0.46 * yaw) - 1)
+        ty += 0.046 * (x - 639) * yaw * pitch
+    elif name in ("HeadBody", "Blush", "Scales"):
+        # The nose and jaw are painted into the base. Fade their extra depth
+        # into the fringe above and the collar below, never moving the costume.
+        relief = np.exp(-(((x - 637) / 206) ** 2))
+        band = smooth((y - 424) / 220) * smooth((899 - y) / 155)
+        tx += 39 * yaw * relief * band
+        ty += 0.046 * (x - 637) * yaw * pitch * relief * band
+    return tx, ty
 
 
 def pose(n, x, y, p):
@@ -144,7 +219,7 @@ def pose(n, x, y, p):
     opacity = 1.0
     side = n[-1]
     # Use mirrored local coordinates for anatomically symmetric lids.
-    if n.startswith(("Lash", "Sclera", "Waterline", "Brow", "Iris", "Glimmer")):
+    if n.startswith(EYE_LAYERS):
         u = x if side == "R" else 1274 - x
         dy = 0 if side == "R" else -2
         v = y - dy
@@ -154,8 +229,15 @@ def pose(n, x, y, p):
                 - 20 * p["Brow" + side + "Y"]
                 - (u - 499) * 0.29 * p["Brow" + side + "Angle"]
             )
-        elif n.startswith(("Iris", "Glimmer")):
-            if n.startswith("Glimmer") and NAME == "GPTChan-Dragon":
+        elif n.startswith(IRIS_LAYERS):
+            if n.startswith("Ice"):
+                opacity = max(0, -p["IrisTint"])
+            elif n.startswith("Petal"):
+                opacity = max(0, p["IrisTint"])
+            elif n.startswith("Reflection"):
+                x = x + 4.5 * p["CatchX"]
+                y = y + 3.0 * p["CatchY"]
+            elif n.startswith("Glimmer") and NAME != "GPTChan":
                 # For this model Sparkle dilates the pupil about the iris centre.
                 # Only the eyelid mask can hide the star.
                 x = x + (x - (531 if side == "R" else 743)) * 0.19 * p["Sparkle"]
@@ -200,6 +282,8 @@ def pose(n, x, y, p):
                     + dy
                 )
                 opacity = min(1, opened / 0.55)
+    elif n.startswith(("Mouth", "Lip")) and NAME in SPEECH_MODELS:
+        x, y, opacity = articulate(n, x, y, p["MouthOpenY"], p["MouthForm"], p["Round"])
     elif n.startswith(("Mouth", "Lip")):
         a, f, r = p["MouthOpenY"], p["MouthForm"], p["Round"]
         corner = np.minimum(((x - 639) / (22 if n == "MouthLine" else 33)) ** 2, 1.0)
@@ -214,15 +298,26 @@ def pose(n, x, y, p):
         x = 639 + (x - 639) * (0.85 + 0.28 * f + 0.12 * a) * (1 - 0.51 * r)
     elif n == "Blush":
         opacity = p["Tere"]
+    elif n == "Scales":
+        opacity = p["ScaleMark"]
     elif n == "TopLock":
         x = x + 35 * p["HairFront"] * smooth((141 - y) / 133)
     elif n == "Drop":
-        x = x + (0.15 * p["HairSide"] - 0.1 * roll) * (y - 658).clip(0)
+        if "DropSwing" in p:
+            # A rigid pendant rotating about the hook, with a fixed root.
+            radius = (y - 665).clip(0)
+            theta = p["DropSwing"] * 0.14 - 0.10 * roll
+            x = x + sin(theta) * radius
+            y = y + (cos(theta) - 1) * radius
+        else:
+            x = x + (0.15 * p["HairSide"] - 0.1 * roll) * (y - 658).clip(0)
     # Face dome and skull share the same projected surface at all layer boundaries.
     u, v = (x - 631) / 411, (y - 500) / 451
     depth = np.maximum(0, 1 - 0.92 * u * u - 0.85 * v * v)
     tx = x + yaw * (9 + 51 * depth) - u * yaw * yaw * 12
     ty = y - pitch * (6 + 31 * depth) - v * pitch * pitch * 7 + yaw * u * v * 6
+    if NAME in SPEECH_MODELS:
+        tx, ty = turn_face(n, x, y, tx, ty, yaw, pitch)
     a = -roll * 0.142
     rx = 635 + (tx - 635) * cos(a) - (ty - 680) * sin(a)
     ry = 680 + (tx - 635) * sin(a) + (ty - 680) * cos(a)
@@ -366,9 +461,11 @@ def build():
     OUT.mkdir(exist_ok=True)
     data = list(layers())
     for c in "LR":
-        item = next(row for row in data if row[0] == "Glimmer" + c)
-        data.remove(item)
-        data.insert(next(i for i, row in enumerate(data) if row[0] == "Lash" + c), item)
+        for layer in ("Glimmer", "Reflection"):
+            item = next((row for row in data if row[0] == layer + c), None)
+            if item:
+                data.remove(item)
+                data.insert(next(i for i, row in enumerate(data) if row[0] == "Lash" + c), item)
     placements = pack(data)
     meshes = [mesh(n, b, placements[n], i) for i, (n, b, _) in enumerate(data)]
     parts = [EmitPart("Part" + n, 300 + i) for i, (n, *_) in enumerate(data)]
@@ -385,15 +482,20 @@ def build():
         parts,
         meshes,
     )
-    # Cubism draws each eye white into a mask shared by its iris and glint.
+    # Cubism reuses each aperture for all layers visible through it.
     ids_by_name = {n: i for i, (n, _, _) in enumerate(data)}
     refs = []
     for name, index in ids_by_name.items():
-        if name.startswith(("Iris", "Glimmer")):
-            meshes_section = moc.sections["artMeshes"]
-            meshes_section["drawableMaskSourcesBeginIndices"][index] = len(refs)
-            meshes_section["drawableMaskSourcesCounts"][index] = 1
-            refs.append(ids_by_name["Sclera" + name[-1]])
+        if name.startswith(IRIS_LAYERS):
+            source = "Sclera" + name[-1]
+        elif name in ORAL_LAYERS:
+            source = "MouthOpen"
+        else:
+            continue
+        meshes_section = moc.sections["artMeshes"]
+        meshes_section["drawableMaskSourcesBeginIndices"][index] = len(refs)
+        meshes_section["drawableMaskSourcesCounts"][index] = 1
+        refs.append(ids_by_name[source])
     moc.counts["drawableMasks"] = len(refs)
     moc.sections["drawableMasks"]["artMeshSourcesIndices"] = refs
     (OUT / (NAME + ".moc3")).write_bytes(write_moc3(moc))
@@ -494,18 +596,34 @@ def build():
     psd = PSDImage.new("RGBA", (2000, 2000))
     for n, b, img in data:
         layer = psd.create_pixel_layer(img, name=n, top=b[1], left=b[0])
-        layer.visible = n not in ("Blush", "MouthOpen") and (
-            not n.startswith("Glimmer") or NAME == "GPTChan-Dragon"
+        layer.visible = (
+            n not in ("Blush", "Scales", *OPEN_LAYERS)
+            and not n.startswith(("Ice", "Petal"))
+            and (not n.startswith("Glimmer") or NAME != "GPTChan")
         )
-        if n.startswith(("Iris", "Glimmer")):
+        if n.startswith(IRIS_LAYERS) or n in ORAL_LAYERS:
             layer.clipping = True
     psd.save("art/" + NAME + ".psd")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--dragon", action="store_true", help="Build the four-pointed star pupil model")
-    if parser.parse_args().dragon:
+    variant = parser.add_mutually_exclusive_group()
+    variant.add_argument("--dragon", action="store_true", help="Build the four-pointed star pupil model")
+    variant.add_argument("--speech", action="store_true", help="Build a separate star pupil model with a layered mouth")
+    variant.add_argument("--stage", action="store_true", help="Build the adjustable narration rig")
+    args = parser.parse_args()
+    if args.speech or args.stage:
+        NAME = "GPTChan-Stage" if args.stage else "GPTChan-Speech"
+        OUT = Path("output") / NAME
+        OUT.parent.mkdir(exist_ok=True)
+        params[ids["MouthOpenY"]] = param("MouthOpenY", [0, 0.13, 0.26, 0.5, 1])
+        params[ids["Round"]] = param("Round", [0, 0.72, 1])
+        if args.stage:
+            for extra in ("IrisTint", "ScaleMark", "CatchX", "CatchY", "DropSwing"):
+                ids[extra] = len(params)
+                params.append(param(extra, [0, 1] if extra == "ScaleMark" else [-1, 0, 1]))
+    elif args.dragon:
         NAME = "GPTChan-Dragon"
         OUT = Path(NAME)
     build()

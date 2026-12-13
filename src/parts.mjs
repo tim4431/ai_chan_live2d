@@ -1,7 +1,9 @@
 // Texture primitives in the 1254px character coordinate system. Each group is
 // a separate Cubism drawable. The moving sclera masks its iris at render time.
 import {readFileSync,writeFileSync} from 'node:fs'
-const dragon=process.argv.includes('--dragon')
+const stage=process.argv.includes('--stage')
+const speech=stage || process.argv.includes('--speech')
+const dragon=speech || process.argv.includes('--dragon')
 const picture=readFileSync('art/Base.png').toString('base64')
 const defs=[`<image id="source" width="1254" height="1254" xlink:href="data:image/png;base64,${picture}"/>`]
 const groups=[]
@@ -35,6 +37,18 @@ add('HeadBody',crop(base,'HeadBody')+
 add('TopLock',crop('M505 0 H747 V126 L684 129 L587 133 L586 141 L531 141Z','top'))
 add('Drop',crop('M891 814 L901 688 L902 648 L939 648 L938 685 L952 817 L920 823Z','drop'))
 add('Blush',oval(520,664,90,42,pink)+oval(752,664,90,42,pink),true)
+if(stage){
+  // Three small, faceted opal scales set into the cheek under each outer canthus.
+  const opal=grad('opal',[['#fff9fc'],['#bdeeff'],['#9c93db'],['#feecff']])
+  const facet=(x,y,s)=>`<g transform="translate(${x} ${y}) rotate(-22) scale(${s})">`+
+    path('M0 -8 Q4 -4 8 -3 Q7 4 0 9 Q-7 4 -8 -3 Q-4 -4 0 -8Z',opal,'#8f82b7',.9)+
+    path('M-7 -3 L0 -6 L0 6Z','#ffffff97')+
+    path('M-7 -3 L0 -7 L6 -3','none','#fffffb',1.3)+'</g>'
+  const row=facet(480,653,.70)+facet(496,663,.93)+facet(514,668,.56)
+  add('Scales',row+`<g transform="translate(1274 -2) scale(-1 1)">${row}</g>`,true)
+  grad('ice',[['#171639'],['#282462'],['#4a4eac'],['#5cbfe7'],['#adfcfa'],['#f9fffc']])
+  grad('orchid',[['#3b1e4b'],['#692770'],['#994da2'],['#e28bba'],['#ffcbbb'],['#fff9ce']])
+}
 
 function eye(side){
   const right=side==='R'
@@ -57,6 +71,13 @@ function eye(side){
     oval(right?521:539,585,7.4,7.2,'#fffaff')+
     oval(right?515:545,595,2.4,2.4,'#ffffff')+oval(right?556:504,621,4,2.8,'#fffaff')
   part('Iris',iris)
+  if(stage){
+    for(const [layer,palette] of [['Ice','ice'],['Petal','orchid']]){
+      part(layer,oval(530,602,40,47,'url(#'+palette+')')+
+        path('M492 607 l6 -2 M496 619 l5 3 M563 616 l6 -2 M555 628 l-3 4','none','#fffbf699',1.8)+
+        oval(530,631,28,14,dawn),true)
+    }
+  }
   part('Lash',path('M413 588 Q432 590 458 577 L438 570 Q457 574 478 567 Q472 565 465 555 Q481 565 500 562 C540 558 571 575 589 601 C555 575 496 571 457 597 Q460 613 472 625 Q454 613 446 597Z',lashes)+
     path('M443 589 Q507 551 572 585 Q520 561 469 581Z','#9862917e')+
     path('M460 564 Q528 531 571 565 Q526 537 460 564Z','#bd6c7aab')+
@@ -67,14 +88,26 @@ function eye(side){
   // Reuse the first portrait's four-point star and small round catchlight.
   const star=oval(531,607,28,31,halo)+
     path('M531 585 q3 18 17 21 q-14 3 -17 22 q-4 -19 -17 -22 q14 -3 17 -21 Z','#fff9e3','#fffdf5',1)+
-    oval(532,591,6.2,6.2,'#feffff')
+    (stage?'':oval(532,591,6.2,6.2,'#feffff'))
   const glint=path('M548 598 Q550 609 560 610 Q550 612 548 623 Q546 612 536 610 Q546 609 548 598','#fff6dc')+oval(506,589,2.4,2.4,'#fff7e4')
   part('Glimmer',dragon?star:glint,!dragon)
+  if(stage) part('Reflection',oval(532,591,6.2,6.2,'#feffff')+
+    oval(right?513:547,595,2.4,2.4,'#fffaffd7')+oval(right?552:508,619,3,1.8,'#fffaffdf'))
 }
 eye('R')
 eye('L')
 // Fine tapered lip corners, soft tongue, and a small lower-lip glint.
-add('MouthOpen',path('M606 717 C618 712 624 714 639 714 C653 714 662 712 672 717 C668 739 654 751 639 751 C621 751 610 737 606 717Z',lip,'#843149',2.3)+
+if(speech){
+  // MouthOpen is also the Cubism clipping source. The rim is drawn last.
+  const opening='M605 725 C605 716 620 715 639 715 C658 715 673 716 673 725 C673 738 656 751 639 751 C622 751 605 738 605 725Z'
+  add('MouthOpen',path(opening,lip),true)
+  add('MouthTongue',path('M606 748 Q612 730 631 729 Q639 730 647 729 Q666 730 672 748 L672 760 H606Z',tongue)+
+    oval(628,735,5,1.6,'#ffdbcb'),true)
+  add('MouthFangs',path('M615 714 Q616 722 620 726 Q624 721 625 714 M653 714 Q654 721 658 726 Q662 722 663 714Z','#fff9fa'),true)
+  add('MouthTeeth',path('M606 706 H672 V717 Q639 720 606 717Z','#fff9fa')+
+    path('M606 714 Q639 712 672 714 V717 Q639 715 606 717Z','#ead7e6'),true)
+  add('MouthRim',path(opening,'none','#873550',2.25),true)
+} else add('MouthOpen',path('M606 717 C618 712 624 714 639 714 C653 714 662 712 672 717 C668 739 654 751 639 751 C621 751 610 737 606 717Z',lip,'#843149',2.3)+
   path('M614 732 Q634 719 664 733 Q654 749 639 749 Q623 748 614 732',tongue)+
   path('M610 717 Q639 713 668 717 L664 720 Q638 718 614 721Z','#fff3f2')+
   (dragon?path('M616 719 Q619 724 621 727 Q623 726 625 718 M653 718 Q655 724 657 727 Q660 725 662 719','#fff3f2'):'')+
@@ -86,4 +119,5 @@ add('MouthLine',dragon
     path('M621 720 L617 718 M657 720 L661 718','none','#9a565d',1.7))
 add('LipLight',oval(640,730,8,1.9,'#fffcfd')+oval(640,734,5,1,'#efaaad76'))
 const svg=`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1000" height="1000" stroke-linecap="round" stroke-linejoin="round"><defs>${defs.join('')}</defs>\n${groups.join('\n')}</svg>`
-writeFileSync(dragon?'art/GPTChan-Dragon.svg':'art/GPTChan.svg',svg)
+const name=stage?'GPTChan-Stage':speech?'GPTChan-Speech':dragon?'GPTChan-Dragon':'GPTChan'
+writeFileSync(`art/${name}.svg`,svg)

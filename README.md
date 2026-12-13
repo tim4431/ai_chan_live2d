@@ -2,6 +2,21 @@
 
 从一段录音或一份中文讲稿生成口播视频。可以输出带字幕的星空背景 MP4，也可以输出带透明通道的 WebM，方便叠加到课件和录屏上。
 
+## 星图讲师 · A 版
+
+![星图讲师的横屏讲解和四个表情近景](output/Star-Atlas/A.jpg)
+
+新入口 `src/studio.py` 默认使用 A 版的淡紫四芒星瞳、自然讲解动作和观星书房。使用自己的配音时，安装下方的 SenseVoice 识别模型后运行下列命令。
+
+```bash
+.venv/bin/python src/studio.py --audio "旁白.wav" --out output/星图讲师.mp4
+.venv/bin/python src/studio.py --audio "旁白.wav" --out output/透明星图讲师.webm
+```
+
+[制作说明与源码调研](docs/performance-presets.md) · [动态预览](output/Star-Atlas/A.gif) · [三版试镜](output/choices/choose.jpg) · [离线试镜页](output/choices/choose.html)
+
+以下为 v1.0.0 原版模型与渲染流程，原有脚本的默认模型保持不变。
+
 ![角色表情，从平静、好奇到闭眼笑和眨眼](output/stills/expressions.jpg)
 
 [下载分层工程 ZIP](https://github.com/tim4431/ai_chan_live2d/releases/download/v1.0.0/GPTChan-Project.zip) · [全部下载](https://github.com/tim4431/ai_chan_live2d/releases/latest) · [环境安装](#在新机器恢复)
@@ -62,6 +77,57 @@
 .venv/bin/python src/perform.py --character --out output/GPTChan-Alpha.webm
 ```
 
+## 给任意配音对口型、按台词表演
+
+`src/narrate.py` 是给新片子用的入口：输入一条配音（任意人声或 TTS），输出透明角色。它不依赖样片的固定时间点。
+
+```bash
+# 只有配音：自动分句、对口型、眨眼、点头
+.venv/bin/python src/narrate.py --audio "旁白.wav" --out output/透明角色.webm
+# 再给一份表演提示（每句的时间、文字、表情，什么时候看画面），输出 540 × 540、不带音轨
+.venv/bin/python src/narrate.py --audio "旁白.wav" --cues cues.json --size 540 --no-audio --out output/角色.webm
+# 只看几帧：写 PNG，不出视频
+.venv/bin/python src/narrate.py --audio "旁白.wav" --cues cues.json --still 3.2 27 --out output/检查.png
+```
+
+**口型。** SenseVoice（离线，见下方“口型对齐模型”）把配音转成逐字的时间点，英文字母和数字也有时间。每个字用 pypinyin 拆成声母和韵母：
+
+- **声母**决定嘴唇怎么起头：b/p/m 双唇先闭上（至少一帧完全闭合）；f 下唇贴齿；z/c/s/zh/ch/sh/r/j/q/x 牙齿合拢、嘴角略展。
+- **韵母**决定元音口形和收尾：a 张大；i 扁；u/ü/o 圆；-i/-u/-o 收尾时变扁或变圆；-n/-ng 收尾时半合。介音 i/u/ü 在字头先带一下。
+
+口形按时间连成曲线，再做约 20 ms 的平滑（肌肉惯性），开口大小随响度变化（重读字张得更大）。只要人声停下，嘴就合上，不管文字是什么。识别漏掉的字按响度张嘴。GPU 上 540 × 540 每秒约 80 帧。
+
+**表演。** 不再用固定 8 秒循环：
+
+- **眨眼**：随机间隔（平均约 3.6 秒，偶尔连眨两下）。看向画面时也会眨一下。
+- **点头**：每个短语开头的重读字点一下，声音越大点得越明显；“！”处再加一下。
+- **头和身体**：几个慢正弦叠加，相位随机，整段不重复；说话时多一点摆动。
+- **视线**：每 0.5–2 秒有很小的跳动。说话前先吸一口气。
+
+**表演提示**（`--cues`，JSON，都可省略）：
+
+```json
+{"duration": 154.5, "seed": 63,
+ "look_at": {"x": -0.85, "y": 0.22},
+ "lines": [{"start": 0.8, "end": 6.26, "text": "大家好，我是GPT娘！", "mood": "smug"},
+           {"start": 147.1, "end": 149.5, "text": "……下次头发能不能少改几轮啊。", "mood": "pout"}],
+ "looks": [26.8, {"t": 70.4, "dur": 1.6}]}
+```
+
+| 字段 | 作用 |
+| --- | --- |
+| `lines` | 每句的起止时间（秒）、字幕文字和表情。表情在句子开始前淡入，句末后约 0.5 秒淡出，句间回到平常的浅笑。只对这些时间段做识别 |
+| `mood` | `neutral`（默认，浅笑）、`smug`（得意：半眯眼、抬下巴、歪头、嘴角上扬）、`happy`、`excited`（星瞳放大、眉眼上扬）、`think`（视线向左上）、`sad`（垂眼低头、嘴角向下）、`pout`（撒娇：嘟嘴、脸红）、`surprised` |
+| `text` | 文中的“！”加一次强调，“？”在句尾歪头挑眉，“……”处神情放软。位置按字数比例对到音节上 |
+| `wink` | `true` 时在句末眨一只眼 |
+| `looks` | 看画面：眼睛先动，头稍后跟上，停 `dur` 秒（默认 1.2）再看回观众。时间可以直接写秒数 |
+| `look_at` | 画面在角色的哪个方向，用眼球参数的单位（x 负 = 画面左，y 正 = 上） |
+| `duration`、`seed` | 输出长度（默认等于配音长度）；随机眨眼、晃动用的种子，同一种子结果完全一样 |
+
+识别结果按音频片段缓存在 `.work/lipsync-cache/`，改了表情或视线再渲染时不会重新识别。`src/check.py` 会用固定音节检查双唇闭合、停顿合嘴、a 张 u 圆，以及所有表情下的参数范围。
+
+`src/perform.py` 仍是四条样片的入口，表演时间点按样片讲稿写死，口型只看音量和频段能量。
+
 ## 文件和制作方法
 
 - 角色参考自[蓝色大肥鱼档案馆的 ChatGPT 娘](https://fisharchive.cc/characters#chatgpt-full)。本项目为非官方同人作品。角色设计及原画归原作者所有。发布或商用时请另行核实相关授权。
@@ -69,7 +135,7 @@
 - `src/rig.py` 从部件生成 19 个网格、22 个参数和 2000 × 2000 的分层 PSD。头和身体使用带区域权重的连续网格，眼白充当虹膜遮罩。SVG 记录部件布局，实际遮罩在 Cubism 里生效。PSD 和 SVG 也随 Release 的工程压缩包提供。
 - 星瞳版的入口是 `GPTChan-Dragon/GPTChan-Dragon.model3.json`，椭圆瞳版的入口是 `GPTChan/GPTChan.model3.json`。模型目录含 .moc3、贴图、头发物理参数、四个表情和待机动作。使用 Cubism Core 加载并离屏渲染，针对正面讲解和小角度转头设计。未提供 Cubism Editor 的 .cmo3。
 - 表情参考 Live2D 官方 [Mao 表情](https://github.com/Live2D/CubismWebSamples/tree/develop/Samples/Resources/Mao/expressions)与 [Hiyori 动作](https://github.com/Live2D/CubismWebSamples/tree/develop/Samples/Resources/Hiyori/motions)的参数设置。眼睑开合与笑眼弧度可独立调节。讲解时视线先移向示意图，头部稍后跟随。
-- `src/perform.py` 根据音量和频段能量估计嘴形及开口幅度，未做逐音素对齐。
+- `src/narrate.py` 和 `src/lipsync.py` 负责逐字对口型和按提示表演（见上一节）。`src/perform.py` 只用于样片，按音量和频段能量估计嘴形。
 - 调研了 [live2d-forge](https://github.com/pengx17/live2d-forge) 的 Nano Banana 3 分层与 .k2d 输出，以及 [image2live2d](https://github.com/Wzhang3912/image2live2d) 的原生二进制导出。此项目使用自定义部件和形变网格，调用后者的 .moc3 写入器。未通过 Gemini 生成素材。中文语音使用 [Kokoro v1.1 中文版](https://k2-fsa.github.io/sherpa/onnx/tts/all/Chinese-English/kokoro-multi-lang-v1_1.html) 的 zf_007。
 
 ## 在新机器恢复
@@ -81,6 +147,13 @@ uv venv --python 3.12 .venv
 uv pip install -r requirements.txt
 mkdir -p .work output
 .venv/bin/python src/check.py
+```
+
+用 `src/narrate.py` 对口型时需要以下识别模型（SenseVoice int8，约 230 MB，只用 `model.int8.onnx` 和 `tokens.txt`）：
+
+```bash
+curl -fL https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17.tar.bz2 -o .work/sense-voice.tar.bz2
+tar -xjf .work/sense-voice.tar.bz2 -C .work
 ```
 
 仅从文字合成新旁白时需要以下语音模型。使用现有录音或示例 WAV 可跳过。

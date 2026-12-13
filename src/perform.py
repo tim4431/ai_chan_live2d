@@ -237,7 +237,7 @@ def performance(t, amp=0, form=0, story=False, idle=False):
 
 
 class Encode:
-    def __init__(self, file, size, audio=None):
+    def __init__(self, file, size, audio=None, start=0.0, seconds=None):
         command = [
             FF,
             "-v",
@@ -255,7 +255,9 @@ class Encode:
             "-",
         ]
         if audio:
-            command += ["-i", str(audio), "-map", "0:v", "-map", "1:a:0"]
+            command += ["-ss", f"{start:.3f}", "-i", str(audio), "-map", "0:v", "-map", "1:a:0"]
+        if seconds:
+            command += ["-t", f"{seconds:.3f}"]
         if str(file).endswith(".webm"):
             command += [
                 "-c:v",

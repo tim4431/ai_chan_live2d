@@ -4,8 +4,8 @@ __pycache__/
 *.pyc
 .env*
 reference/
-output/*.mp4
-output/*.webm
+output/**/*.mp4
+output/**/*.webm
 output/*.zip
 output/*.png
 art/*.psd
