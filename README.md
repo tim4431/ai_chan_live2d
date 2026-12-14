@@ -1,10 +1,49 @@
-# GPT 娘 · Live2D 离线视频渲染
+# AI 娘 · Live2D 离线视频渲染
 
-从一段录音或一份中文讲稿生成口播视频。可以输出带字幕的星空背景 MP4，也可以输出带透明通道的 WebM，方便叠加到课件和录屏上。
+每个角色有独立的正常版 `normal` 和 Q 版 `chibi`。两版共用同一段配音、动作时间轴和场景，可以用同一时刻的表情直接对照。普通 MP4 带场景，WebM 带透明通道，`--lesson` 输出带字幕和示意图的横屏样例课。
+
+| 角色 | 正常版 | Q 版 |
+| --- | --- | --- |
+| GPT 娘 · `gpt` | [E 版立绘](characters/gpt/normal/preview/E-Talk.png) · [动图](characters/gpt/normal/preview/E.gif) | [A 版立绘](characters/gpt/chibi/choices/A.png) · [动图](characters/gpt/chibi/preview/A.gif) |
+
+![GPT 娘的 Q 版、侧身设定、正常版](characters/gpt/normal/preview/compare.jpg)
+
+## 按角色出片
+
+按[安装说明](#在新机器恢复)准备依赖和 SenseVoice，在仓库根目录运行。
+
+```bash
+.venv/bin/python src/studio.py --list
+.venv/bin/python src/studio.py --character gpt --variant normal --lesson --out output/lesson.mp4
+.venv/bin/python src/studio.py --character gpt --variant chibi --audio "旁白.wav" --out output/talk.webm
+.venv/bin/python src/check.py --character gpt --variant normal
+```
+
+指定角色时默认正常版。旧命令 `studio.py` 不指定角色仍选 A 版，`--classic` 对应 E 版。原版 `perform.py` 和 `narrate.py` 的 `--model` 可传完整模型目录。旧路径通过相对符号链接兼容，使用不支持符号链接的文件系统时请传新目录。
+
+## 工程布局
+
+- `characters/<角色>/character.json` 登记角色名和两个模型文件名。每个版型的 `art/` 放底图和分层稿，`model/` 放 Cubism 运行时模型，`preview/` 放该版预览与本地成片。
+- `characters/gpt/legacy/` 保留早期模型。`characters/gpt/chibi/choices/` 保留星图讲师的试镜页。
+- `art/` 共用场景、样例旁白、表演提示和预设。`src/` 是共用渲染和构建脚本。`output/` 存放本地交付包和临时导出。
+- Git 保存底图、脚本、运行时模型和轻量预览。PSD、SVG、视频和工程包留在本地。下载 Git 副本后，使用 Node.js 22 和构建依赖重建可编辑分层稿。已有手工编辑的 SVG 时跳过生成 SVG 的命令。
+
+```bash
+uv pip install -r requirements-build.txt
+node src/parts.mjs --character gpt --variant normal
+.venv/bin/python src/rig.py --character gpt --variant normal
+.venv/bin/python src/pack.py --character gpt --variant normal --media
+```
+
+打包前要先生成要收录的各版分层稿。打包命令省略 `--variant` 可同时打包正常版和 Q 版。省略 `--media` 可排除视频。
+
+## 物理与动作
+
+Cubism 的 `.physics3.json` 把转头、歪头传给侧发和前发两组摆动。文件中的风力是零。用 `studio.py` 出片时，脚本计算整段曲线，每秒 30 帧、每帧 6 次阻尼积分。头发、肩膀、挂坠和眼部高光分别跟随动作，传给模型的同名参数以脚本为准。发束还叠加了轻微周期摆动。胸口随呼吸和肩膀运动，目前没有独立的胸部弹簧或可调风场。
 
 ## 星图讲师 · A 版
 
-![星图讲师的横屏讲解和四个表情近景](output/Star-Atlas/A.jpg)
+![星图讲师的横屏讲解和四个表情近景](characters/gpt/chibi/preview/A.jpg)
 
 新入口 `src/studio.py` 默认使用 A 版的淡紫四芒星瞳、自然讲解动作和观星书房。使用自己的配音时，安装下方的 SenseVoice 识别模型后运行下列命令。
 
@@ -13,7 +52,7 @@
 .venv/bin/python src/studio.py --audio "旁白.wav" --out output/透明星图讲师.webm
 ```
 
-[制作说明与源码调研](docs/performance-presets.md) · [动态预览](output/Star-Atlas/A.gif) · [三版试镜](output/choices/choose.jpg) · [离线试镜页](output/choices/choose.html)
+[制作说明与源码调研](docs/performance-presets.md) · [动态预览](characters/gpt/chibi/preview/A.gif) · [三版试镜](characters/gpt/chibi/choices/choose.jpg) · [离线试镜页](characters/gpt/chibi/choices/choose.html)
 
 以下为 v1.0.0 原版模型与渲染流程，原有脚本的默认模型保持不变。
 

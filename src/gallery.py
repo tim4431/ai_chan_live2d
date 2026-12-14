@@ -22,11 +22,11 @@ from studio import (
     settings,
 )
 
-OUT = Path("output/choices")
+OUT = Path("characters/gpt/chibi/choices")
 TIMES = (0.1, 4.3, 5.53, 26.8)
 CANVAS = "#15172c"
 COLORS = ("#b0dafa", "#85ebea", "#ffbace")
-SELECTED = Path("output/Star-Atlas")
+SELECTED = Path("characters/gpt/chibi/preview")
 
 
 def uri(im, size):

@@ -69,7 +69,7 @@ def glow(img, x, y, r, col=(255, 168, 63)):
     img.alpha_composite(halo(r, col), (int(x - r), int(y - r)))
 
 
-def base():
+def base(presenter="GPT 娘"):
     rng = random.Random(43)
     y, x = np.mgrid[:1080, :1920]
     a = np.exp(-(((x - 1480) / 740) ** 2) - ((y - 520) / 690) ** 2)
@@ -127,9 +127,19 @@ def base():
     # Observatory mark
     dot(d, 130, 108, 27, gold)
     orbit(d, 130, 108, 45, 10, -0.45, cream, 4)
-    label(d, (193, 106), "GPT 娘小课堂", 38)
-    d.line((466, 91, 466, 126), "#7086ac", 2)
-    label(d, (495, 109), "观星篇", 28, mint)
+    # Keep the chapter label clear of the decorative star at x=751.
+    name = " ".join(presenter.split())[:64]
+    title = name + "小课堂"
+    size = 38
+    while size > 26 and font(size).getlength(title) > 390:
+        size -= 1
+    while font(size).getlength(title) > 390:
+        name = name[:-1]
+        title = name + "…小课堂"
+    divider = 193 + round(font(size).getlength(title)) + 37
+    label(d, (193, 106), title, size)
+    d.line((divider, 91, divider, 126), "#7086ac", 2)
+    label(d, (divider + 29, 109), "观星篇", 28, mint)
     return img
 
 
@@ -272,8 +282,8 @@ def refraction(img, d, t, step):
 
 
 class Lesson:
-    def __init__(self):
-        self.background = base()
+    def __init__(self, presenter="GPT 娘"):
+        self.background = base(presenter)
         self.cues = json.loads(Path("art/story.json").read_text())
 
     def compose(self, portrait, t):

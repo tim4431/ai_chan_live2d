@@ -3,6 +3,7 @@
 import argparse
 from pathlib import Path
 import numpy as np
+from characters import VARIANTS, choose, model_id
 from lesson import Lesson
 from perform import DEFAULT_MODEL, FPS, Stage, performance, envelope
 
@@ -96,8 +97,15 @@ def check_stage(stage, limits, eye_rows):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model", default=DEFAULT_MODEL, help="Cubism model folder")
+    parser.add_argument("--model", help="Cubism model folder")
+    parser.add_argument("--character")
+    parser.add_argument("--variant", choices=VARIANTS)
     args = parser.parse_args()
+    if args.character or args.variant:
+        if args.model:
+            parser.error("Use --model or --character/--variant")
+        args.model = choose(parser, args.character or "gpt", args.variant or "normal").model
+    args.model = args.model or DEFAULT_MODEL
     Path(".work").mkdir(exist_ok=True)
     stage = Stage(args.model)
     scene = Lesson()
@@ -152,7 +160,7 @@ def main():
         assert np.abs(gaze(1) - gaze(-1)).mean() > 2
         check_narration(limits)
         print("Verified lip sync shapes, pauses and narration parameter ranges.")
-        if Path(args.model).name == "GPTChan-Dragon" or speech:
+        if model_id(args.model) == "GPTChan-Dragon" or speech:
             check_star_pupils(stage, classic)
             print("Verified persistent star pupils, dilation and gaze tracking.")
         print("Verified native mesh count, parameters, expressions, and iris clipping.")

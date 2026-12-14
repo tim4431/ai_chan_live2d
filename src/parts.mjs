@@ -1,11 +1,26 @@
 // Texture primitives in the 1254px character coordinate system. Each group is
 // a separate Cubism drawable. The moving sclera masks its iris at render time.
 import {readFileSync,writeFileSync} from 'node:fs'
-const classic=process.argv.includes('--classic')
-const stage=classic || process.argv.includes('--stage')
+import {parseArgs} from 'node:util'
+const {values: opts}=parseArgs({options:{
+  character:{type:'string'}, variant:{type:'string'},
+  classic:{type:'boolean'},stage:{type:'boolean'},speech:{type:'boolean'},dragon:{type:'boolean'}
+}})
+if([opts.classic,opts.stage,opts.speech,opts.dragon,opts.variant].filter(Boolean).length>1)
+  throw new Error('Select just one variant')
+const character=opts.character??'gpt'
+const variant=opts.variant??(opts.stage?'chibi':opts.classic||opts.character?'normal':null)
+if(!/^[a-z0-9_-]+$/.test(character) || (variant && !['normal','chibi'].includes(variant)))
+  throw new Error('Expected --character ID --variant normal|chibi')
+if(opts.character && (opts.speech||opts.dragon)) throw new Error('Legacy GPT models have no --character')
+const folder=variant ? `characters/${character}/${variant}/art` : null
+if(folder && !JSON.parse(readFileSync(`characters/${character}/character.json`)).models[variant])
+  throw new Error('Unknown character variant')
+const classic=variant==='normal'
+const stage=Boolean(variant)
 const speech=stage || process.argv.includes('--speech')
 const dragon=speech || process.argv.includes('--dragon')
-const picture=readFileSync(classic?'art/ClassicBase.png':'art/Base.png').toString('base64')
+const picture=readFileSync(folder ? `${folder}/base.png` : 'characters/gpt/chibi/art/base.png').toString('base64')
 const defs=[`<image id="source" width="1254" height="1254" xlink:href="data:image/png;base64,${picture}"/>`]
 const groups=[]
 const path=(d,c,stroke='none',sw=1)=>`<path d="${d}" fill="${c}" stroke="${stroke}" stroke-width="${sw}"/>`
@@ -154,4 +169,4 @@ add('MouthLine',dragon
 add('LipLight',oval(640,730,8,1.9,'#fffcfd')+oval(640,734,5,1,'#efaaad76'))
 const svg=`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1000" height="1000" stroke-linecap="round" stroke-linejoin="round"><defs>${defs.join('')}</defs>\n${groups.join('\n')}</svg>`
 const name=classic?'GPTChan-Classic':stage?'GPTChan-Stage':speech?'GPTChan-Speech':dragon?'GPTChan-Dragon':'GPTChan'
-writeFileSync(`art/${name}.svg`,svg)
+writeFileSync(folder ? `${folder}/layers.svg` : `art/${name}.svg`,svg)

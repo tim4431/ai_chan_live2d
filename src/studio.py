@@ -1,4 +1,4 @@
-"""Offline performance presets for GPTChan-Stage. Run from the project root."""
+"""Offline Live2D character rendering. Run from the project root."""
 
 import argparse
 import json
@@ -10,11 +10,12 @@ import numpy as np
 from PIL import Image
 
 import lipsync
+from characters import VARIANTS, catalog, choose
 from narrate import LIMITS, Performance, frame
 from perform import FPS, SIZE, Encode, Stage
 
-MODEL = "output/GPTChan-Stage"
-CLASSIC_MODEL = "output/GPTChan-Classic"
+MODEL = "characters/gpt/chibi/model"
+CLASSIC_MODEL = "characters/gpt/normal/model"
 PRESETS = json.loads(Path("art/presets.json").read_text())
 EXTRA = {
     "CatchX": (-1, 1),
@@ -202,11 +203,11 @@ def background(code, size):
         return img.convert("RGBA").resize((size, size), Image.Resampling.LANCZOS)
 
 
-def lesson_scene(code):
+def lesson_scene(code, presenter="GPT 娘"):
     """Keep the left-hand diagrams readable and the chosen set behind the actor."""
     from lesson import Lesson
 
-    scene = Lesson()
+    scene = Lesson(presenter=presenter)
     u = np.clip((np.arange(SIZE) - 32) / 370, 0.0, 1.0)
     fade = np.rint(255 * u**2 * (3 - 2 * u)).astype(np.uint8)
     mask = Image.fromarray(np.tile(fade, (SIZE, 1)))
@@ -216,7 +217,11 @@ def lesson_scene(code):
 
 def run():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--classic", action="store_true", help="Use the original-proportion portrait")
+    ap.add_argument("--list", action="store_true", help="Show installed characters and variants")
+    ap.add_argument("--character", help="Character ID (default: gpt)")
+    variants = ap.add_mutually_exclusive_group()
+    variants.add_argument("--classic", action="store_true", help="Alias for --variant normal")
+    variants.add_argument("--variant", choices=VARIANTS)
     ap.add_argument("--preset", choices=PRESETS, default="A")
     ap.add_argument("--settings", type=Path, help="JSON saved by the chooser")
     for name in TYPES:
@@ -227,10 +232,19 @@ def run():
         "--lesson", action="store_true", help="Illustrated sample lesson, 1920 × 1080"
     )
     ap.add_argument("--cues", type=Path)
-    ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--out", type=Path)
     ap.add_argument("--size", type=int, default=SIZE)
     ap.add_argument("--still", type=float, help="Sample at time in seconds")
     args = ap.parse_args()
+    if args.list:
+        for item in catalog().values():
+            print(item.key, item.variant, item.name, item.model, sep="\t")
+        return
+    if not args.out:
+        ap.error("--out is required for rendering")
+    # Preserve the original no-selector invocation of studio.py.
+    variant = args.variant or ("normal" if args.character or args.classic else "chibi")
+    actor = choose(ap, args.character or "gpt", variant)
     if not 128 <= args.size <= SIZE or args.size % 2:
         ap.error("Size must be even and between 128 and 1080")
     if args.out.suffix not in ((".mp4", ".webm") if args.still is None else (".png",)):
@@ -250,13 +264,13 @@ def run():
     print(choice, flush=True)
     cues = json.loads(args.cues.read_text()) if args.cues else {}
     take = Take(recording(args.audio, cues), cues, choice)
-    lesson = lesson_scene(choice["scene"]) if args.lesson else None
+    lesson = lesson_scene(choice["scene"], actor.name) if args.lesson else None
     size = (1920, SIZE) if lesson else (args.size, args.size)
     bg = None
     if not lesson and args.out.suffix != ".webm":
         bg = background(choice["scene"], args.size)
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    stage = Stage(CLASSIC_MODEL if args.classic else MODEL)
+    stage = Stage(actor.model)
     try:
 
         def draw(i):

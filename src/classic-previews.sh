@@ -2,9 +2,9 @@
 # Compare both Cubism renderings and the static three-quarter concept on the same set.
 set -euo pipefail
 ffmpeg_bin=$(.venv/bin/python -c 'import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())')
-out=output/Original-Study
+out=characters/gpt/normal/preview
 font=/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc
-a=output/choices/A.mp4
+a=characters/gpt/chibi/preview/A.mp4
 e=$out/E.mp4
 "$ffmpeg_bin" -loglevel error -y -ss 0.1 -i "$a" -i art/scenes/A.png -i "$out/D.png" \
     -ss 0.1 -i "$e" -ss 4.3 -i "$a" -ss 4.3 -i "$e" -filter_complex "

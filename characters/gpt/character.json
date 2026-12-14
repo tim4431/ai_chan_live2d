@@ -1,0 +1,7 @@
+{
+  "name": "GPT 娘",
+  "models": {
+    "normal": "GPTChan-Classic",
+    "chibi": "GPTChan-Stage"
+  }
+}

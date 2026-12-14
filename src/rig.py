@@ -1,6 +1,7 @@
 """Build a native Cubism 3 bundle from named SVG groups on a 1000-unit stage."""
 
 import argparse
+from characters import VARIANTS, choose
 from types import SimpleNamespace
 from image2live2d.irr.schema import PhysicsRig
 from image2live2d.backends.live2d.physics3 import physics3
@@ -63,7 +64,7 @@ def dump(file, obj):
 
 
 def layers():
-    root = ET.parse("art/" + NAME + ".svg").getroot()
+    root = ET.parse(SOURCE.with_suffix(".svg")).getroot()
     defs = ET.tostring(root[0], encoding="unicode")
     for group in root[1:]:
         name = group.attrib["id"]
@@ -512,7 +513,7 @@ def idle():
 
 
 def build():
-    OUT.mkdir(exist_ok=True)
+    OUT.mkdir(parents=True, exist_ok=True)
     data = list(layers())
     for c in "LR":
         for layer in ("Glimmer", "Reflection"):
@@ -552,7 +553,7 @@ def build():
         refs.append(ids_by_name[source])
     moc.counts["drawableMasks"] = len(refs)
     moc.sections["drawableMasks"]["artMeshSourcesIndices"] = refs
-    (OUT / (NAME + ".moc3")).write_bytes(write_moc3(moc))
+    (OUT / (FILE_ID + ".moc3")).write_bytes(write_moc3(moc))
     expressions = []
     for name, values in dict(
         Starry=dict(
@@ -623,16 +624,16 @@ def build():
         )
         for part, mass, length in [("Side", 1.2, 1.05), ("Front", 0.8, 0.62)]
     ]
-    dump(NAME + ".physics3.json", physics3(SimpleNamespace(physics=dynamics)))
+    dump(FILE_ID + ".physics3.json", physics3(SimpleNamespace(physics=dynamics)))
     refs = dict(
-        Physics=NAME + ".physics3.json",
-        Moc=NAME + ".moc3",
+        Physics=FILE_ID + ".physics3.json",
+        Moc=FILE_ID + ".moc3",
         Textures=["atlas.png"],
         Motions={"Idle": [dict(File="Idle.motion3.json")]},
         Expressions=expressions,
     )
     dump(
-        NAME + ".model3.json",
+        FILE_ID + ".model3.json",
         dict(
             Version=3,
             FileReferences=refs,
@@ -657,7 +658,7 @@ def build():
         )
         if n.startswith(IRIS_LAYERS) or n in ORAL_LAYERS:
             layer.clipping = True
-    psd.save("art/" + NAME + ".psd")
+    psd.save(SOURCE.with_suffix(".psd"))
 
 
 if __name__ == "__main__":
@@ -667,11 +668,19 @@ if __name__ == "__main__":
     variant.add_argument("--speech", action="store_true", help="Build a separate star pupil model with a layered mouth")
     variant.add_argument("--stage", action="store_true", help="Build the adjustable narration rig")
     variant.add_argument("--classic", action="store_true", help="Build the longer-proportioned dragon portrait")
+    parser.add_argument("--character", help="Character ID (default: gpt)")
+    variant.add_argument("--variant", choices=VARIANTS)
     args = parser.parse_args()
+    actor = None
+    if args.character and (args.dragon or args.speech):
+        parser.error("Legacy GPT models have no --character")
+    if args.character or args.variant or args.classic or args.stage:
+        style = args.variant or ("chibi" if args.stage else "normal")
+        actor = choose(parser, args.character or "gpt", style)
+        args.stage, args.classic = style == "chibi", style == "normal"
     if args.speech or args.stage or args.classic:
         NAME = CLASSIC if args.classic else "GPTChan-Stage" if args.stage else "GPTChan-Speech"
-        OUT = Path("output") / NAME
-        OUT.parent.mkdir(exist_ok=True)
+        OUT = actor.model if actor else Path("characters/gpt/legacy") / NAME
         params[ids["MouthOpenY"]] = param("MouthOpenY", [0, 0.13, 0.26, 0.5, 1])
         params[ids["Round"]] = param("Round", [0, 0.72, 1])
         if args.stage or args.classic:
@@ -680,5 +689,8 @@ if __name__ == "__main__":
                 params.append(param(extra, [0, 1] if extra == "ScaleMark" else [-1, 0, 1]))
     elif args.dragon:
         NAME = "GPTChan-Dragon"
-        OUT = Path(NAME)
+    if not actor:
+        OUT = Path("characters/gpt/legacy") / NAME
+    SOURCE = actor.art / "layers" if actor else Path("art") / NAME
+    FILE_ID = actor.model_id if actor else NAME
     build()

@@ -11,3 +11,7 @@ output/*.png
 art/*.psd
 art/*.svg
 .ruff_cache/
+characters/**/*.psd
+characters/**/*.svg
+characters/**/*.mp4
+characters/**/*.webm

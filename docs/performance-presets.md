@@ -1,6 +1,6 @@
 # 星图讲师 · 从试镜到讲解视频
 
-![横屏成片与四个时刻](../output/Star-Atlas/A.jpg)
+![横屏成片与四个时刻](../characters/gpt/chibi/preview/A.jpg)
 
 选定的 **A 星图讲师** 用淡紫色虹膜和暖白四芒星瞳，脸颊不加鳞片。笑时露出两颗小龙牙。讲解中让眼睛先看图，头部稍后跟上，结尾在“眨眼啦”时单眼眨眼。书房的望远镜放在画面边缘，横屏时左侧给示意图和标题。
 
@@ -8,10 +8,10 @@
 
 | 本地文件与预览 | 用途 |
 | --- | --- |
-| [横屏讲解](../output/Star-Atlas/lesson.png) · `output/Star-Atlas/GPTChan-A-Lesson.mp4` | 1920 × 1080，中文旁白、字幕和动态示意图 |
-| [方形口播](../output/choices/A.png) · `output/choices/A.mp4` | 1080 × 1080，观星书房背景，可加自己的字幕 |
-| 透明角色 · `output/Star-Atlas/GPTChan-A.webm` | 1080 × 1080，VP9 Alpha 和 Opus，适合叠加在课件上 |
-| [字幕](../output/Star-Atlas/GPTChan-A.srt) · [动图](../output/Star-Atlas/A.gif) · [高清截图](../output/Star-Atlas/lesson.png) | 字幕与样例旁白配套。动图节选讲解和收尾两段 |
+| [横屏讲解](../characters/gpt/chibi/preview/lesson.png) · `characters/gpt/chibi/preview/GPTChan-A-Lesson.mp4` | 1920 × 1080，中文旁白、字幕和动态示意图 |
+| [方形口播](../characters/gpt/chibi/choices/A.png) · `characters/gpt/chibi/preview/A.mp4` | 1080 × 1080，观星书房背景，可加自己的字幕 |
+| 透明角色 · `characters/gpt/chibi/preview/GPTChan-A.webm` | 1080 × 1080，VP9 Alpha 和 Opus，适合叠加在课件上 |
+| [字幕](../characters/gpt/chibi/preview/GPTChan-A.srt) · [动图](../characters/gpt/chibi/preview/A.gif) · [高清截图](../characters/gpt/chibi/preview/lesson.png) | 字幕与样例旁白配套。动图节选讲解和收尾两段 |
 
 ## 哪些设计来自源码调研
 
@@ -28,9 +28,9 @@
 
 ## 试镜与复用
 
-下载并在浏览器中打开[离线试镜页](../output/choices/choose.html)。页面内嵌 72 张角色帧和三张背景。3 组外观 × 3 组表演 × 3 个场景 × 鳞片开关，共 54 种组合。每种可预览平视、讲解、侧看、眨眼四个时刻，保存 JSON 后可用于视频渲染。
+下载并在浏览器中打开[离线试镜页](../characters/gpt/chibi/choices/choose.html)。页面内嵌 72 张角色帧和三张背景。3 组外观 × 3 组表演 × 3 个场景 × 鳞片开关，共 54 种组合。每种可预览平视、讲解、侧看、眨眼四个时刻，保存 JSON 后可用于视频渲染。
 
-[三版同一时刻](../output/choices/choose.jpg) · [固定场景与动作对照虹膜和鳞片](../output/choices/scales.jpg) · [紫瞳配月夜和颊鳞](../output/choices/AAB-scales.png)
+[三版同一时刻](../characters/gpt/chibi/choices/choose.jpg) · [固定场景与动作对照虹膜和鳞片](../characters/gpt/chibi/choices/scales.jpg) · [紫瞳配月夜和颊鳞](../characters/gpt/chibi/choices/AAB-scales.png)
 
 | 代码 | 外观 | 表演 | 背景 |
 | --- | --- | --- | --- |
@@ -41,10 +41,10 @@
 在项目根目录按 [README](../README.md#在新机器恢复) 准备 Python 依赖、字体、OpenGL 和本地 SenseVoice 模型。工程包未附带虚拟环境和语音权重。已有运行时模型时可直接出片。
 
 ```bash
-.venv/bin/python src/studio.py --lesson --out output/Star-Atlas/GPTChan-A-Lesson.mp4
-.venv/bin/python src/studio.py --preset A --cues art/stage-cues.json --out output/choices/A.mp4
-.venv/bin/python src/studio.py --preset A --cues art/stage-cues.json --out output/Star-Atlas/GPTChan-A.webm
-.venv/bin/python src/studio.py --audio "旁白.wav" --settings output/choices/A.json --out output/新片.mp4
+.venv/bin/python src/studio.py --lesson --out characters/gpt/chibi/preview/GPTChan-A-Lesson.mp4
+.venv/bin/python src/studio.py --preset A --cues art/stage-cues.json --out characters/gpt/chibi/preview/A.mp4
+.venv/bin/python src/studio.py --preset A --cues art/stage-cues.json --out characters/gpt/chibi/preview/GPTChan-A.webm
+.venv/bin/python src/studio.py --audio "旁白.wav" --settings characters/gpt/chibi/choices/A.json --out output/新片.mp4
 .venv/bin/python src/studio.py --look A --motion A --scene B --scales 0.97 --cues art/stage-cues.json --still 4.3 --out output/混搭.png
 ```
 
@@ -54,16 +54,16 @@
 
 ## 工程与验证
 
-[运行时模型](../output/GPTChan-Stage/GPTChan-Stage.model3.json)有 30 个网格和 27 个参数。新增的 `IrisTint`、`ScaleMark`、`CatchX`、`CatchY` 和 `DropSwing` 分别控制虹膜色调、颊鳞、反光与流苏。分层稿为 `art/GPTChan-Stage.psd` 和 `art/GPTChan-Stage.svg`。生成的是 Cubism 运行时模型，未生成编辑器的 .cmo3。额发、耳根和头颈仍有共用底图的区域，适合正面讲解和小幅转头。
+[运行时模型](../characters/gpt/chibi/model/GPTChan-Stage.model3.json)有 30 个网格和 27 个参数。新增的 `IrisTint`、`ScaleMark`、`CatchX`、`CatchY` 和 `DropSwing` 分别控制虹膜色调、颊鳞、反光与流苏。分层稿为 `characters/gpt/chibi/art/layers.psd` 和 `characters/gpt/chibi/art/layers.svg`。生成的是 Cubism 运行时模型，未生成编辑器的 .cmo3。额发、耳根和头颈仍有共用底图的区域，适合正面讲解和小幅转头。
 
 以下前两条命令仅在重建模型时需要，依赖 Node.js 和 `requirements-build.txt`。如果手工修改过 SVG，跳过第一条以保留改动。
 
 ```bash
 node src/parts.mjs --stage
 .venv/bin/python src/rig.py --stage
-.venv/bin/python src/check.py --model output/GPTChan-Stage
-.venv/bin/python src/pose_audit.py --model output/GPTChan-Stage --out output/choices/audit
+.venv/bin/python src/check.py --model characters/gpt/chibi/model
+.venv/bin/python src/pose_audit.py --model characters/gpt/chibi/model --out characters/gpt/chibi/choices/audit
 .venv/bin/python src/gallery.py
 ```
 
-九种外观和动作组合的张口、收圆轨迹逐帧一致。Stage 模型在 [90 个固定姿势](../output/choices/audit/audit.json) 中没有三角形翻面。15 组闭眼测试里，视线从一侧切到另一侧时，眼区 RGB 平均绝对差最大为 0.0009，取值范围为 0 到 255。这项检查用于发现闭眼漏瞳，无法判断发际线拉伸或动作的自然程度。可结合[转头九宫格](../output/choices/audit/GPTChan-Stage-angles.jpg)观察。
+九种外观和动作组合的张口、收圆轨迹逐帧一致。Stage 模型在 [90 个固定姿势](../characters/gpt/chibi/choices/audit/audit.json) 中没有三角形翻面。15 组闭眼测试里，视线从一侧切到另一侧时，眼区 RGB 平均绝对差最大为 0.0009，取值范围为 0 到 255。这项检查用于发现闭眼漏瞳，无法判断发际线拉伸或动作的自然程度。可结合[转头九宫格](../characters/gpt/chibi/choices/audit/GPTChan-Stage-angles.jpg)观察。
