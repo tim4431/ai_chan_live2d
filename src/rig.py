@@ -28,7 +28,9 @@ ORAL_LAYERS = ("MouthTeeth", "MouthTongue", "MouthFangs")
 OPEN_LAYERS = ("MouthOpen", "MouthRim", *ORAL_LAYERS)
 IRIS_LAYERS = ("Iris", "Glimmer", "Ice", "Petal", "Reflection")
 EYE_LAYERS = ("Lash", "Sclera", "Waterline", "Brow", *IRIS_LAYERS)
-SPEECH_MODELS = ("GPTChan-Speech", "GPTChan-Stage")
+CLASSIC = "GPTChan-Classic"
+SPEECH_MODELS = ("GPTChan-Speech", "GPTChan-Stage", CLASSIC)
+registration = {}
 SCALE = 2
 SIZE = 4096
 
@@ -65,6 +67,12 @@ def layers():
     defs = ET.tostring(root[0], encoding="unicode")
     for group in root[1:]:
         name = group.attrib["id"]
+        if NAME == CLASSIC:
+            # SVG matrices transform from the controls' coordinates into the
+            # new portrait. Preserve their shear for the raised outer lashes.
+            m = group[0].attrib["transform"].removeprefix("matrix(").removesuffix(")")
+            sx, skew, _, sy, dx, dy = map(float, m.split())
+            registration[name] = (sx, skew, sy, dx, dy)
         group.attrib.pop("display", None)
         svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" stroke-linejoin="round" stroke-linecap="round">{defs}{ET.tostring(group, encoding="unicode")}</svg>'
         im = Image.open(
@@ -130,7 +138,7 @@ def bindings(name):
     if name == "HeadBody":
         use += ["BodyAngleX", "Breath", "HairSide"]
     if name == "Drop":
-        use += ["DropSwing" if NAME == "GPTChan-Stage" else "HairSide"]
+        use += ["DropSwing" if NAME in ("GPTChan-Stage", CLASSIC) else "HairSide"]
     if name == "TopLock":
         use += ["HairFront"]
     if name == "Blush":
@@ -209,8 +217,51 @@ def turn_face(name, x, y, tx, ty, yaw, pitch):
     return tx, ty
 
 
+def classic_projection(n, x, y, p, yaw, pitch, roll):
+    """Project the smaller head around its own neck, leaving wings anchored."""
+    if n == "TopLock":
+        x = x + 23 * p["HairFront"] * smooth((115 - y) / 85)
+    if n == "Drop":
+        length = np.maximum(y - 492, 0)
+        swing = .15 * p["DropSwing"] - .10 * roll
+        x = x + sin(swing) * length
+        y = y + (cos(swing) - 1) * length
+    u, v = (x - 631) / 288, (y - 354) / 297
+    depth = np.maximum(0, 1 - .95 * u * u - .86 * v * v)
+    tx = x + yaw * (6 + 30 * depth) - u * yaw**2 * 6
+    ty = y - pitch * (4 + 20 * depth) - v * pitch**2 * 4 + yaw * u * v * 3
+    if n.startswith(EYE_LAYERS):
+        side = -1 if n.endswith("R") else 1
+        tx += 13 * yaw + (x - 631) * (cos(.42 * yaw) - 1)
+        tx -= .047 * max(0, side * yaw) * (x - 631 - side * 73)
+    elif n.startswith(("Mouth", "Lip")):
+        tx += 22 * yaw + (x - 634) * (cos(.42 * yaw) - 1)
+    else:
+        dome = np.exp(-(((x - 633) / 132) ** 2))
+        tx += 24 * yaw * dome * smooth((y - 328) / 115) * smooth((608 - y) / 90)
+    a = -roll * .139
+    rx = 632 + (tx - 632) * cos(a) - (ty - 492) * sin(a)
+    ry = 492 + (tx - 632) * sin(a) + (ty - 492) * cos(a)
+    if n == "HeadBody":
+        # The neckline sits just under the jaw. Let lateral hair follow the
+        # head longer than the neck, and keep breathing clear of the wings.
+        side = smooth((abs(x - 632) - 105) / 93)
+        falloff = smooth((abs(x - 632) - 221) / 194)
+        head = 1 - smooth((y - 504 + 76 * falloff) / (117 + 147 * side))
+        chest = smooth((y - 562) / 140) * smooth((1200 - y) / 270)
+        drift = falloff * smooth((y - 494) / 355) * smooth((1100 - y) / 205)
+        rx = x + head * (rx - x) + 1.6 * chest * p["BodyAngleX"] + 19 * drift * p["HairSide"]
+        ry = y + head * (ry - y) - 9 * chest * p["Breath"] + 5 * drift * p["HairSide"]
+    return -13 + .816 * rx, 17 + .816 * ry
+
+
 def pose(n, x, y, p):
-    x, y = (x - 19.72) / 0.766, (y - 39.44) / 0.766
+    if NAME == CLASSIC:
+        sx, skew, sy, dx, dy0 = registration[n]
+        x = ((x + 13) / .816 - dx) / sx
+        y = ((y - 17) / .816 - dy0 - skew * x) / sy
+    else:
+        x, y = (x - 19.72) / 0.766, (y - 39.44) / 0.766
 
     def emit(X, Y, opacity=1):
         return 19.72 + 0.766 * X, 39.44 + 0.766 * Y, opacity
@@ -300,9 +351,9 @@ def pose(n, x, y, p):
         opacity = p["Tere"]
     elif n == "Scales":
         opacity = p["ScaleMark"]
-    elif n == "TopLock":
+    elif n == "TopLock" and NAME != CLASSIC:
         x = x + 35 * p["HairFront"] * smooth((141 - y) / 133)
-    elif n == "Drop":
+    elif n == "Drop" and NAME != CLASSIC:
         if "DropSwing" in p:
             # A rigid pendant rotating about the hook, with a fixed root.
             radius = (y - 665).clip(0)
@@ -311,6 +362,9 @@ def pose(n, x, y, p):
             y = y + (cos(theta) - 1) * radius
         else:
             x = x + (0.15 * p["HairSide"] - 0.1 * roll) * (y - 658).clip(0)
+    if NAME == CLASSIC:
+        X, Y = classic_projection(n, sx*x + dx, sy*y + skew*x + dy0, p, yaw, pitch, roll)
+        return X, Y, opacity
     # Face dome and skull share the same projected surface at all layer boundaries.
     u, v = (x - 631) / 411, (y - 500) / 451
     depth = np.maximum(0, 1 - 0.92 * u * u - 0.85 * v * v)
@@ -612,14 +666,15 @@ if __name__ == "__main__":
     variant.add_argument("--dragon", action="store_true", help="Build the four-pointed star pupil model")
     variant.add_argument("--speech", action="store_true", help="Build a separate star pupil model with a layered mouth")
     variant.add_argument("--stage", action="store_true", help="Build the adjustable narration rig")
+    variant.add_argument("--classic", action="store_true", help="Build the longer-proportioned dragon portrait")
     args = parser.parse_args()
-    if args.speech or args.stage:
-        NAME = "GPTChan-Stage" if args.stage else "GPTChan-Speech"
+    if args.speech or args.stage or args.classic:
+        NAME = CLASSIC if args.classic else "GPTChan-Stage" if args.stage else "GPTChan-Speech"
         OUT = Path("output") / NAME
         OUT.parent.mkdir(exist_ok=True)
         params[ids["MouthOpenY"]] = param("MouthOpenY", [0, 0.13, 0.26, 0.5, 1])
         params[ids["Round"]] = param("Round", [0, 0.72, 1])
-        if args.stage:
+        if args.stage or args.classic:
             for extra in ("IrisTint", "ScaleMark", "CatchX", "CatchY", "DropSwing"):
                 ids[extra] = len(params)
                 params.append(param(extra, [0, 1] if extra == "ScaleMark" else [-1, 0, 1]))

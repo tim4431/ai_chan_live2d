@@ -50,7 +50,8 @@ def vowel_sheet(models, out):
                 if row == 0:
                     label(d, (x + 104, 73), name, 23, cream, "mm")
                 frame = stage.draw(dict(default, MouthOpenY=a, MouthForm=f, Round=r))
-                sheet.paste(frame.crop((1424, 1713, 1632, 1857)), (x, y))
+                box = (1404, 1228, 1612, 1372) if Path(model).name == "GPTChan-Classic" else (1424, 1713, 1632, 1857)
+                sheet.paste(frame.crop(box), (x, y))
     sheet.save(out / "vowels.png")
 
 
@@ -66,7 +67,8 @@ def comparison_sheet(models, out):
             for j, (yaw, vowel) in enumerate(examples):
                 a, f, r = VOWELS[vowel]
                 pose = dict(default, AngleX=yaw, MouthOpenY=a, MouthForm=f, Round=r)
-                tile = stage.draw(pose).crop((290, 384, 800, 724))
+                top = 255 if Path(model).name == "GPTChan-Classic" else 384
+                tile = stage.draw(pose).crop((290, top, 800, top + 340))
                 sheet.paste(tile, (9 + j * 514, y), tile)
     sheet.save(out / "comparison.jpg", quality=96, subsampling=0)
 
@@ -83,6 +85,7 @@ def audit(folder, out):
     label(d, (20, 29), "转头与俯仰", 26)
     label(d, (1512, 29), "ParamAngleX    −30     /     0     /     +30", 19, sky, "rm")
     result = dict(model=Path(folder).name, poses=0, flips=0, blink_delta=[], yaw={})
+    offset = -132 if result["model"] == "GPTChan-Classic" else 0
     with camera(folder, 1080) as (stage, default):
         model = stage.m
         names = model.GetDrawableIds()
@@ -123,7 +126,7 @@ def audit(folder, out):
                     result["yaw"][str(yaw)] = widths
                 if yaw in (-30, 0, 30):
                     x, y = 12 + (yaw // 30 + 1) * 508, 60 + (1 - pitch // 30) * 346
-                    tile = frame.crop((294, 387, 798, 729))
+                    tile = frame.crop((294, 387 + offset, 798, 729 + offset))
                     sheet.paste(tile, (x, y), tile)
                     d.rounded_rectangle((x + 7, y + 7, x + 101, y + 37), radius=7, fill=dark)
                     label(d, (x + 54, y + 21), f"Y {pitch:+d}", 17, mint, "mm", True)
@@ -132,7 +135,7 @@ def audit(folder, out):
             eyes = []
             for direction in (-1, 1):
                 im = stage.draw(dict(closed, EyeBallX=direction))
-                eyes.append(np.asarray(im)[420:620, 280:820, :3].astype(float))
+                eyes.append(np.asarray(im)[420 + offset:620 + offset, 280:820, :3].astype(float))
             result["blink_delta"].append(round(float(np.abs(eyes[0] - eyes[1]).mean()), 5))
     sheet.save(out / f"{result['model']}-angles.jpg", quality=96, subsampling=0)
     return result

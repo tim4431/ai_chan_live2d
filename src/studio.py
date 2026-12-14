@@ -14,6 +14,7 @@ from narrate import LIMITS, Performance, frame
 from perform import FPS, SIZE, Encode, Stage
 
 MODEL = "output/GPTChan-Stage"
+CLASSIC_MODEL = "output/GPTChan-Classic"
 PRESETS = json.loads(Path("art/presets.json").read_text())
 EXTRA = {
     "CatchX": (-1, 1),
@@ -215,6 +216,7 @@ def lesson_scene(code):
 
 def run():
     ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--classic", action="store_true", help="Use the original-proportion portrait")
     ap.add_argument("--preset", choices=PRESETS, default="A")
     ap.add_argument("--settings", type=Path, help="JSON saved by the chooser")
     for name in TYPES:
@@ -254,7 +256,7 @@ def run():
     if not lesson and args.out.suffix != ".webm":
         bg = background(choice["scene"], args.size)
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    stage = Stage(MODEL)
+    stage = Stage(CLASSIC_MODEL if args.classic else MODEL)
     try:
 
         def draw(i):

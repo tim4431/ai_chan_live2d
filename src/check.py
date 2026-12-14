@@ -7,7 +7,7 @@ from lesson import Lesson
 from perform import DEFAULT_MODEL, FPS, Stage, performance, envelope
 
 
-def check_star_pupils(stage):
+def check_star_pupils(stage, classic=False):
     # Track the warm white core separately from the cool white catchlight.
     pose = performance(0, idle=True)
     pose.update(AngleX=0, AngleY=0, AngleZ=0, EyeBallY=0)
@@ -15,17 +15,18 @@ def check_star_pupils(stage):
     def measure(direction, sparkle):
         img = np.asarray(stage.draw({**pose, "EyeBallX": direction, "Sparkle": sparkle}))
         result = []
-        for center in (460, 636):
-            r, g, b = img[525:563, center - 28 : center + 28, :3].transpose(2, 0, 1)
+        for center in ((480, 604) if classic else (460, 636)):
+            eye_y = 392 if classic else 544
+            r, g, b = img[eye_y - 19:eye_y + 19, center - 28 : center + 28, :3].transpose(2, 0, 1)
             _, x = np.nonzero((r > 246) & (g > 237) & (b < 242))
-            assert len(x) > 150, "Missing star pupil"
+            assert len(x) > (45 if classic else 150), "Missing star pupil"
             result.append((x.mean(), len(x)))
         return np.array(result)
 
     neutral, bright = measure(0, 0), measure(0, 1)
     assert np.all(bright[:, 1] > neutral[:, 1] * 1.12)
     assert np.all(np.abs(bright[:, 0] - neutral[:, 0]) < 1)
-    assert np.all(measure(0.65, 0)[:, 0] - measure(-0.65, 0)[:, 0] > 12)
+    assert np.all(measure(0.65, 0)[:, 0] - measure(-0.65, 0)[:, 0] > (9 if classic else 12))
 
 
 def check_narration(limits):
@@ -62,7 +63,7 @@ def check_narration(limits):
             assert lo - 0.0001 <= value <= hi + 0.0001, (i, key, value)
 
 
-def check_stage(stage, limits):
+def check_stage(stage, limits, eye_rows):
     import json
     from itertools import product
     from studio import PRESETS, RANGES, settings, Take, recording
@@ -88,7 +89,7 @@ def check_stage(stage, limits):
         pose.update(EyeLOpen=0, EyeROpen=0, Sparkle=1)
         def sample(direction):
             img = stage.draw({**pose, "CatchX": direction, "EyeBallX": direction})
-            return np.asarray(img)[420:620, 260:840, :3].astype(float)
+            return np.asarray(img)[eye_rows, 260:840, :3].astype(float)
         assert np.abs(sample(-1) - sample(1)).mean() < 0.15
     print("Verified all nine appearance and motion pairs, including independent glints.")
 
@@ -103,7 +104,9 @@ def main():
     try:
         m = stage.m
         meshes = set(m.GetDrawableIds())
-        studio = (Path(args.model) / "GPTChan-Stage.model3.json").is_file()
+        classic = (Path(args.model) / "GPTChan-Classic.model3.json").is_file()
+        eye_rows = slice(334, 448) if classic else slice(440, 612)
+        studio = classic or (Path(args.model) / "GPTChan-Stage.model3.json").is_file()
         speech = studio or (Path(args.model) / "GPTChan-Speech.model3.json").is_file()
         assert len(stage.ids) == (27 if studio else 22)
         assert len(meshes) == (30 if studio else 23 if speech else 19)
@@ -123,7 +126,7 @@ def main():
         }
         if studio:
             from studio import EXTRA
-            check_stage(stage, limits)
+            check_stage(stage, limits, eye_rows)
             limits = {k: v for k, v in limits.items() if k not in EXTRA}
         for i, (amplitude, vowel) in enumerate(zip(amp, form)):
             pose = performance(i / FPS, amplitude, vowel, True)
@@ -142,7 +145,7 @@ def main():
 
         def gaze(direction):
             img = stage.draw({**pose, "EyeBallX": direction})
-            return np.asarray(img)[440:612, 312:800, :3].astype(float)
+            return np.asarray(img)[eye_rows, 312:800, :3].astype(float)
 
         assert np.abs(gaze(1) - gaze(-1)).mean() < 0.15
         pose.update(EyeLOpen=1, EyeROpen=1)
@@ -150,7 +153,7 @@ def main():
         check_narration(limits)
         print("Verified lip sync shapes, pauses and narration parameter ranges.")
         if Path(args.model).name == "GPTChan-Dragon" or speech:
-            check_star_pupils(stage)
+            check_star_pupils(stage, classic)
             print("Verified persistent star pupils, dilation and gaze tracking.")
         print("Verified native mesh count, parameters, expressions, and iris clipping.")
     finally:

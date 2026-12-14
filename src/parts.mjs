@@ -1,15 +1,35 @@
 // Texture primitives in the 1254px character coordinate system. Each group is
 // a separate Cubism drawable. The moving sclera masks its iris at render time.
 import {readFileSync,writeFileSync} from 'node:fs'
-const stage=process.argv.includes('--stage')
+const classic=process.argv.includes('--classic')
+const stage=classic || process.argv.includes('--stage')
 const speech=stage || process.argv.includes('--speech')
 const dragon=speech || process.argv.includes('--dragon')
-const picture=readFileSync('art/Base.png').toString('base64')
+const picture=readFileSync(classic?'art/ClassicBase.png':'art/Base.png').toString('base64')
 const defs=[`<image id="source" width="1254" height="1254" xlink:href="data:image/png;base64,${picture}"/>`]
 const groups=[]
 const path=(d,c,stroke='none',sw=1)=>`<path d="${d}" fill="${c}" stroke="${stroke}" stroke-width="${sw}"/>`
 const oval=(cx,cy,rx,ry,fill)=>`<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${fill}"/>`
-const add=(id,body,off=false)=>groups.push(`<g id="${id}" transform="translate(19.72 39.44) scale(.766)" ${off?'display="none"':''}>${body}</g>`)
+// Register the existing facial controls to the smaller, longer face. The rig
+// reads the same matrices, so editing a placement also moves its pivot.
+function register(id){
+  const side=id.endsWith('R')?1:-1
+  function place(x,y,cx,cy,sx,sy,slant=0){
+    return [sx,slant,0,sy,cx-sx*x,cy-sy*y-slant*x]
+  }
+  if(/^(Mouth|Lip)/.test(id)) return place(639,722,634,510,.744,.644)
+  if(/^(Blush|Scales)/.test(id)) return place(637,664,631,462,.66,.57)
+  if(/^(HeadBody|Drop|TopLock)/.test(id)) return [1,0,0,1,0,0]
+  const x=637-side*106, cx=631-side*70
+  const dy=side===1?0:-2
+  if(id.startsWith('Brow')) return place(x,493+dy,cx,365,.66,.60)
+  return place(x,606+dy,cx,424,.656,.48,.057*side)
+}
+function add(id,body,off=false){
+  const transform=classic?'translate(-13 17) scale(.816)':'translate(19.72 39.44) scale(.766)'
+  if(classic) body=`<g transform="matrix(${register(id).join(' ')})">${body}</g>`
+  groups.push(`<g id="${id}" transform="${transform}" ${off?'display="none"':''}>${body}</g>`)
+}
 function crop(d,id){
   defs.push(`<clipPath id="cut${id}">${path(d,'white')}</clipPath>`)
   return `<g clip-path="url(#cut${id})"><use xlink:href="#source"/></g>`
@@ -24,18 +44,29 @@ const silk=grad('silk',[['#bcb1d8'],['#cbbce3'],['#c9bddf']])
 const white=grad('white',[['#a294b4'],['#e4ddec'],['#fffbff'],['#fffaff'],['#ffeff3']])
 const jewel=grad('jewel',[['#231638'],['#39265d'],['#7950a5'],['#bd8ee3'],['#eed1ff'],['#fff5fb']])
 const lower=grad('lower',[['#fff7fa',.84],['#eedcff',.54],['#ffeaff',0]],true)
-const amethyst=grad('amethyst',[['#211737'],['#37275b'],['#6d559e'],['#ad87d9'],['#e2c5fc'],['#fff6ff']])
+const amethyst=grad('amethyst',classic
+  ? [['#342347'],['#665383'],['#9988bb'],['#b8a7d6'],['#e2d5f7'],['#fff6ff']]
+  : [['#211737'],['#37275b'],['#6d559e'],['#ad87d9'],['#e2c5fc'],['#fff6ff']])
 const halo=grad('halo',[['#fff5c9',.56],['#fff3d8',.22],['#ffdcfd',0]],true)
 const dawn=grad('dawn',[['#fffdf9',.94],['#fbe5ff',.56],['#e3bdff',0]],true)
 const lashes=grad('lashes',[['#371636'],['#3f193b'],['#642744'],['#bf7076']])
 const pupil=grad('pupil',[['#1d1132'],['#30194b'],['#632f79',.9]])
 const lip=grad('lip',[['#6b2843'],['#a23e5a'],['#e37787']])
 const tongue=grad('tongue',[['#ff8797'],['#ffb09e']])
+if(classic){
+  const base='M0 1254 V0 H533 V115 H718 V0 H1254 V1254Z'
+  const strand=grad('ivory',[['#f7f1ff'],['#e3d6f5'],['#ece5fc']])
+  const tassel='M821 492 H843 L869 545 V566 H855 L856 586 H807 L810 542Z'
+  add('HeadBody',crop(base,'HeadBody')+path(tassel,strand))
+  add('TopLock',crop('M533 0 H718 V118 H533Z','top'))
+  add('Drop',crop('M827 492 L840 492 L864 543 L867 561 L852 565 L853 584 H811 L815 536Z','drop'))
+}else{
 const base='M0 1254 V710 L216 710 L216 478 L236 452 V16 L515 17 L515 135 L735 135 L735 17 L1031 16 L1080 560 L1179 661 L1254 962 V1254Z'
 add('HeadBody',crop(base,'HeadBody')+
   path('M892 707 L908 690 L909 675 L929 675 L940 692 L951 819 L889 819Z',silk))
 add('TopLock',crop('M505 0 H747 V126 L684 129 L587 133 L586 141 L531 141Z','top'))
 add('Drop',crop('M891 814 L901 688 L902 648 L939 648 L938 685 L952 817 L920 823Z','drop'))
+}
 add('Blush',oval(520,664,90,42,pink)+oval(752,664,90,42,pink),true)
 if(stage){
   // Three small, faceted opal scales set into the cheek under each outer canthus.
@@ -86,12 +117,15 @@ function eye(side){
   part('Waterline',path('M474 630 Q497 648 563 635 Q519 647 490 640 l-6 5 2 -6 Q479 636 474 630','#c67b89')+
     path('M498 641 l-4 5 M509 642 l-3 4','none','#b87580',1.25)+oval(548,641,6,1.6,'#fffaff'))
   // Reuse the first portrait's four-point star and small round catchlight.
-  const star=oval(531,607,28,31,halo)+
+  const star=classic
+    ? oval(531,606,10,20,'#655380')+
+      path('M531 585 Q534 601 545 606 Q534 610 531 628 Q528 610 517 606 Q528 601 531 585Z','#fffae8','#fef5ee',.8)
+    : oval(531,607,28,31,halo)+
     path('M531 585 q3 18 17 21 q-14 3 -17 22 q-4 -19 -17 -22 q14 -3 17 -21 Z','#fff9e3','#fffdf5',1)+
     (stage?'':oval(532,591,6.2,6.2,'#feffff'))
   const glint=path('M548 598 Q550 609 560 610 Q550 612 548 623 Q546 612 536 610 Q546 609 548 598','#fff6dc')+oval(506,589,2.4,2.4,'#fff7e4')
   part('Glimmer',dragon?star:glint,!dragon)
-  if(stage) part('Reflection',oval(532,591,6.2,6.2,'#feffff')+
+  if(stage) part('Reflection',oval(classic?526:532,classic?587:591,classic?4.2:6.2,classic?5.4:6.2,'#feffff')+
     oval(right?513:547,595,2.4,2.4,'#fffaffd7')+oval(right?552:508,619,3,1.8,'#fffaffdf'))
 }
 eye('R')
@@ -119,5 +153,5 @@ add('MouthLine',dragon
     path('M621 720 L617 718 M657 720 L661 718','none','#9a565d',1.7))
 add('LipLight',oval(640,730,8,1.9,'#fffcfd')+oval(640,734,5,1,'#efaaad76'))
 const svg=`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1000" height="1000" stroke-linecap="round" stroke-linejoin="round"><defs>${defs.join('')}</defs>\n${groups.join('\n')}</svg>`
-const name=stage?'GPTChan-Stage':speech?'GPTChan-Speech':dragon?'GPTChan-Dragon':'GPTChan'
+const name=classic?'GPTChan-Classic':stage?'GPTChan-Stage':speech?'GPTChan-Speech':dragon?'GPTChan-Dragon':'GPTChan'
 writeFileSync(`art/${name}.svg`,svg)
