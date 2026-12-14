@@ -11,6 +11,7 @@ from PIL import Image
 
 import lipsync
 from characters import VARIANTS, catalog, choose
+from inertia import bust_tracks, spring, wind_tracks
 from narrate import LIMITS, Performance, frame
 from perform import FPS, SIZE, Encode, Stage
 
@@ -46,21 +47,7 @@ def settings(preset="A", custom=None):
 
 
 def follow(target, frequency, damping):
-    """Second-order response, sampled at frame times with 6 substeps per frame."""
-    result = np.empty_like(target, dtype=float)
-    omega = 2 * pi * frequency
-    dt = 1 / (6 * FPS)
-    x = result[0] = target[0]
-    velocity = 0.0
-    for i in range(1, len(target)):
-        prev = target[i - 1]
-        slope = (target[i] - prev) / 6
-        for j in range(1, 7):
-            force = (prev + j * slope - x) * omega**2
-            velocity += (force - 2 * damping * omega * velocity) * dt
-            x += dt * velocity
-        result[i] = x
-    return result
+    return spring(target, frequency, damping, FPS)
 
 
 def timeline(cues, t):
@@ -227,6 +214,16 @@ def run():
     for name in TYPES:
         ap.add_argument("--" + name, choices=PRESETS)
     ap.add_argument("--scales", type=float, help="Scale opacity, 0 to 1")
+    ap.add_argument(
+        "--wind", type=float, default=0.0,
+        help="Breeze from -1 (blow left) to 1 (blow right), default 0",
+    )
+    ap.add_argument(
+        "--bust",
+        type=float,
+        default=1.0,
+        help="Normal variant chest inertia, 0 to 2 (default: 1, 0 disables)",
+    )
     ap.add_argument("--audio", type=Path, default=Path("art/story.wav"))
     ap.add_argument(
         "--lesson", action="store_true", help="Illustrated sample lesson, 1920 × 1080"
@@ -236,6 +233,10 @@ def run():
     ap.add_argument("--size", type=int, default=SIZE)
     ap.add_argument("--still", type=float, help="Sample at time in seconds")
     args = ap.parse_args()
+    if not 0 <= args.bust <= 2:
+        ap.error("--bust must be between 0 and 2")
+    if not -1 <= args.wind <= 1:
+        ap.error("--wind must be between -1 and 1")
     if args.list:
         for item in catalog().values():
             print(item.key, item.variant, item.name, item.model, sep="\t")
@@ -264,6 +265,9 @@ def run():
     print(choice, flush=True)
     cues = json.loads(args.cues.read_text()) if args.cues else {}
     take = Take(recording(args.audio, cues), cues, choice)
+    take.track.update(wind_tracks(take.track, args.wind, FPS))
+    if actor.variant == "normal":
+        take.track.update(bust_tracks(take.track, args.bust, FPS))
     lesson = lesson_scene(choice["scene"], actor.name) if args.lesson else None
     size = (1920, SIZE) if lesson else (args.size, args.size)
     bg = None

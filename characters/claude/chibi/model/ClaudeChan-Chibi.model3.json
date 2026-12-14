@@ -1,0 +1,52 @@
+{
+  "Version": 3,
+  "FileReferences": {
+    "Physics": "ClaudeChan-Chibi.physics3.json",
+    "Moc": "ClaudeChan-Chibi.moc3",
+    "Textures": [
+      "atlas.png"
+    ],
+    "Motions": {
+      "Idle": [
+        {
+          "File": "Idle.motion3.json"
+        }
+      ]
+    },
+    "Expressions": [
+      {
+        "Name": "Starry",
+        "File": "Starry.exp3.json"
+      },
+      {
+        "Name": "Smile",
+        "File": "Smile.exp3.json"
+      },
+      {
+        "Name": "Think",
+        "File": "Think.exp3.json"
+      },
+      {
+        "Name": "Joy",
+        "File": "Joy.exp3.json"
+      }
+    ]
+  },
+  "Groups": [
+    {
+      "Target": "Parameter",
+      "Name": "EyeBlink",
+      "Ids": [
+        "ParamEyeLOpen",
+        "ParamEyeROpen"
+      ]
+    },
+    {
+      "Target": "Parameter",
+      "Name": "LipSync",
+      "Ids": [
+        "ParamMouthOpenY"
+      ]
+    }
+  ]
+}

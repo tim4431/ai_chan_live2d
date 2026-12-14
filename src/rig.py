@@ -32,6 +32,7 @@ EYE_LAYERS = ("Lash", "Sclera", "Waterline", "Brow", *IRIS_LAYERS)
 CLASSIC = "GPTChan-Classic"
 SPEECH_MODELS = ("GPTChan-Speech", "GPTChan-Stage", CLASSIC)
 registration = {}
+PROFILE = None
 SCALE = 2
 SIZE = 4096
 
@@ -68,7 +69,7 @@ def layers():
     defs = ET.tostring(root[0], encoding="unicode")
     for group in root[1:]:
         name = group.attrib["id"]
-        if NAME == CLASSIC:
+        if PROFILE or NAME == CLASSIC:
             # SVG matrices transform from the controls' coordinates into the
             # new portrait. Preserve their shear for the raised outer lashes.
             m = group[0].attrib["transform"].removeprefix("matrix(").removesuffix(")")
@@ -120,6 +121,8 @@ def pack(data):
 
 
 def bindings(name):
+    if name == "Bodice":
+        return ["BodyAngleX", "Breath", "BustX", "BustY"]
     use = ["AngleX", "AngleY", "AngleZ"]
     side = name[-1]
     if name.startswith(("Lash", "Waterline", "Sclera")):
@@ -256,11 +259,92 @@ def classic_projection(n, x, y, p, yaw, pitch, roll):
     return -13 + .816 * rx, 17 + .816 * ry
 
 
+def portrait_projection(n, x, y, p, yaw, pitch, roll):
+    """A registered face dome with an anchored costume and an independent tassel."""
+    cx, cy, scale = PROFILE["frame"]
+    w = PROFILE["hairWidth"]
+    eye_l, eye_r = PROFILE["eyes"]
+    center = (eye_l[0] + eye_r[0]) * .5
+    eye = (eye_l[1] + eye_r[1]) * .5
+    chin = PROFILE["chin"]
+    if n == "TopLock":
+        root = PROFILE["lockRoot"]
+        x = x + w * .069 * p["HairFront"] * smooth((root-y)/(root*.82))
+    if n == "Drop":
+        hinge, root, tip = PROFILE["tassel"]
+        radius = (y - root).clip(0, tip-root)
+        theta = .142 * p["DropSwing"] - .091 * roll
+        delta = (x - hinge) * smooth(radius/(.34*(tip-root)))
+        x = x + sin(theta)*radius + (cos(theta)-1)*delta
+        y = y + (cos(theta)-1)*radius - sin(theta)*delta
+
+    u, v = (x-center)/w, (y-eye*.86)/(chin*.54)
+    depth = np.maximum(0, 1 - .92*u*u - .85*v*v)
+    tx = x + yaw*w*(.022 + .102*depth) - u*yaw*yaw*w*.022
+    ty = y - pitch*w*(.014 + .064*depth) - v*pitch*pitch*w*.012 + yaw*u*v*w*.009
+    if n.startswith(EYE_LAYERS):
+        side = -1 if n.endswith("R") else 1
+        pivot = eye_l[0] if side < 0 else eye_r[0]
+        tx += w*.034*yaw + (x-center)*(cos(.40*yaw)-1)
+        tx -= .043*max(0,side*yaw)*(x-pivot)
+    elif n.startswith(("Mouth","Lip")):
+        tx += w*.065*yaw + (x-PROFILE["mouth"][0])*(cos(.42*yaw)-1)
+    else:
+        relief = np.exp(-((x-center)/(.48*w))**2)
+        tx += w*.078*yaw*relief*smooth((y-eye*.74)/(.34*eye))*smooth((chin+54-y)/(.3*w))
+
+    a = -roll*.115
+    pivot_y = chin - .178*w
+    rx = center + (tx-center)*cos(a) - (ty-pivot_y)*sin(a)
+    ry = pivot_y + (tx-center)*sin(a) + (ty-pivot_y)*cos(a)
+    if n == "HeadBody":
+        # Let the back curls follow down to the shoulder; keep the book still.
+        outer = smooth((abs(x-center)-w*.47)/(.51*w))
+        stop = chin + 72 + outer*(PROFILE["tassel"][2]-chin+98)
+        neck = chin - .12*w - .19*w*outer
+        head = 1-smooth((y-neck)/(stop-neck))
+        torso = smooth((y-chin)/110)*smooth((1210-y)/240)
+        sway = outer*smooth((y-chin*.81)/(w*.78))*smooth((1200-y)/150)
+        rx = x+(rx-x)*head+1.35*torso*p["BodyAngleX"]+22*sway*p["HairSide"]
+        ry = y+(ry-y)*head-8*torso*p["Breath"]+4*sway*p["HairSide"]
+    return cx + scale*rx, cy + scale*ry
+
+
+def bodice(x, y, p):
+    """Spring displacement in garment space, with a fixed neckline and waist."""
+    if PROFILE:
+        # Constrain travel above the book and inside the two foreground curls.
+        torso = smooth((y - PROFILE["chin"]) / 110) * smooth((1210 - y) / 240)
+        band = smooth((y - 621) / 87) * smooth((797 - y) / 47)
+        w = band * smooth((x - 468) / 82) * smooth((798 - x) / 68)
+        # The brooch and upper bow are secured at the neck.
+        w *= 1 - .73 * np.exp(-((x - 639) / 84) ** 2) * smooth((769 - y) / 68)
+        dx, dy = 1.35 * torso * p["BodyAngleX"], -8 * torso * p["Breath"]
+        ox, oy, s = PROFILE["frame"]
+        travel = 12.6
+    else:
+        torso = smooth((y - 562) / 140) * smooth((1200 - y) / 270)
+        band = smooth((y - 725) / 124) * smooth((1042 - y) / 93)
+        w = band * smooth((x - 418) / 72) * smooth((839 - x) / 73)
+        # The narrow centre seam stretches less than the fabric on either side.
+        w *= 1 - .24 * np.exp(-((x - 632) / 39) ** 2)
+        dx, dy = 1.6 * torso * p["BodyAngleX"], -9 * torso * p["Breath"]
+        ox, oy, s = -13, 17, .816
+        travel = 17.8
+    side = np.tanh((x - 632) / 100)
+    dx += w * travel * (.62 * p["BustX"] + .09 * side * p["BustY"])
+    dy += w * travel * (p["BustY"] + .20 * side * p["BustX"])
+    return ox + s * (x + dx), oy + s * (y + dy), 1.
+
+
 def pose(n, x, y, p):
-    if NAME == CLASSIC:
+    if PROFILE or NAME == CLASSIC:
         sx, skew, sy, dx, dy0 = registration[n]
-        x = ((x + 13) / .816 - dx) / sx
-        y = ((y - 17) / .816 - dy0 - skew * x) / sy
+        cx, cy, scale = PROFILE["frame"] if PROFILE else (-13,17,.816)
+        x = ((x - cx) / scale - dx) / sx
+        y = ((y - cy) / scale - dy0 - skew * x) / sy
+        if n == "Bodice":
+            return bodice(x, y, p)
     else:
         x, y = (x - 19.72) / 0.766, (y - 39.44) / 0.766
 
@@ -352,9 +436,9 @@ def pose(n, x, y, p):
         opacity = p["Tere"]
     elif n == "Scales":
         opacity = p["ScaleMark"]
-    elif n == "TopLock" and NAME != CLASSIC:
+    elif n == "TopLock" and NAME != CLASSIC and not PROFILE:
         x = x + 35 * p["HairFront"] * smooth((141 - y) / 133)
-    elif n == "Drop" and NAME != CLASSIC:
+    elif n == "Drop" and NAME != CLASSIC and not PROFILE:
         if "DropSwing" in p:
             # A rigid pendant rotating about the hook, with a fixed root.
             radius = (y - 665).clip(0)
@@ -363,8 +447,9 @@ def pose(n, x, y, p):
             y = y + (cos(theta) - 1) * radius
         else:
             x = x + (0.15 * p["HairSide"] - 0.1 * roll) * (y - 658).clip(0)
-    if NAME == CLASSIC:
-        X, Y = classic_projection(n, sx*x + dx, sy*y + skew*x + dy0, p, yaw, pitch, roll)
+    if PROFILE or NAME == CLASSIC:
+        project = portrait_projection if PROFILE else classic_projection
+        X, Y = project(n, sx*x + dx, sy*y + skew*x + dy0, p, yaw, pitch, roll)
         return X, Y, opacity
     # Face dome and skull share the same projected surface at all layer boundaries.
     u, v = (x - 631) / 411, (y - 500) / 451
@@ -400,7 +485,7 @@ def pose(n, x, y, p):
 
 
 def mesh(n, b, corner, index):
-    l, t, r, d = np.array(b) / SCALE
+    left, top, right, bottom = np.array(b) / SCALE
     step = (
         22
         if n == "HeadBody"
@@ -408,13 +493,14 @@ def mesh(n, b, corner, index):
             6 if n.startswith(("Lash", "Sclera", "Waterline", "Mouth", "Brow")) else 11
         )
     )
-    nx, ny = max(5, int((r - l) / step)), max(5, int((d - t) / step))
+    nx = max(5, int((right - left) / step))
+    ny = max(5, int((bottom - top) / step))
     x, y = (
         v.ravel()
-        for v in np.meshgrid(np.linspace(l, r, nx + 1), np.linspace(t, d, ny + 1))
+        for v in np.meshgrid(np.linspace(left, right, nx + 1), np.linspace(top, bottom, ny + 1))
     )
     uv = np.column_stack(
-        ((corner[0] + (x - l) * SCALE) / SIZE, (corner[1] + (y - t) * SCALE) / SIZE)
+        ((corner[0] + (x - left) * SCALE) / SIZE, (corner[1] + (y - top) * SCALE) / SIZE)
     )
     tri = []
     for row in range(ny):
@@ -624,6 +710,16 @@ def build():
         )
         for part, mass, length in [("Side", 1.2, 1.05), ("Front", 0.8, 0.62)]
     ]
+    if "BustY" in ids:
+        # Cubism runtimes use these pendulums. The offline renderer samples
+        # the matching garment controls directly after its voice-driven pass.
+        dynamics.extend([
+            PhysicsRig(id="BustX", driver_param="ParamBodyAngleX",
+                       extra_drivers=["ParamAngleZ"], output_param="ParamBustX",
+                       mass=.94, length=.60, drag=.27),
+            PhysicsRig(id="BustY", driver_param="ParamAngleY", pitch_angle=True,
+                       output_param="ParamBustY", mass=.85, length=.53, drag=.24),
+        ])
     dump(FILE_ID + ".physics3.json", physics3(SimpleNamespace(physics=dynamics)))
     refs = dict(
         Physics=FILE_ID + ".physics3.json",
@@ -678,13 +774,20 @@ if __name__ == "__main__":
         style = args.variant or ("chibi" if args.stage else "normal")
         actor = choose(parser, args.character or "gpt", style)
         args.stage, args.classic = style == "chibi", style == "normal"
+        spec = actor.art / "rig.json"
+        if spec.exists():
+            PROFILE = json.loads(spec.read_text())
+            if PROFILE["style"] != "amber":
+                parser.error(f"Unknown face style in {spec}")
     if args.speech or args.stage or args.classic:
         NAME = CLASSIC if args.classic else "GPTChan-Stage" if args.stage else "GPTChan-Speech"
         OUT = actor.model if actor else Path("characters/gpt/legacy") / NAME
         params[ids["MouthOpenY"]] = param("MouthOpenY", [0, 0.13, 0.26, 0.5, 1])
         params[ids["Round"]] = param("Round", [0, 0.72, 1])
         if args.stage or args.classic:
-            for extra in ("IrisTint", "ScaleMark", "CatchX", "CatchY", "DropSwing"):
+            colors = () if PROFILE else ("IrisTint", "ScaleMark")
+            garment = ("BustX", "BustY") if args.classic else ()
+            for extra in (*colors, "CatchX", "CatchY", "DropSwing", *garment):
                 ids[extra] = len(params)
                 params.append(param(extra, [0, 1] if extra == "ScaleMark" else [-1, 0, 1]))
     elif args.dragon:

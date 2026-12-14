@@ -5,8 +5,13 @@
 | 角色 | 正常版 | Q 版 |
 | --- | --- | --- |
 | GPT 娘 · `gpt` | [E 版立绘](characters/gpt/normal/preview/E-Talk.png) · [动图](characters/gpt/normal/preview/E.gif) | [A 版立绘](characters/gpt/chibi/choices/A.png) · [动图](characters/gpt/chibi/preview/A.gif) |
+| [Claude 娘](characters/claude/README.md) · `claude` | [半身口播](characters/claude/normal/preview/talk.png) · [横屏讲解](characters/claude/normal/preview/lesson.jpg) | [Q 版口播](characters/claude/chibi/preview/talk.png) · [横屏讲解](characters/claude/chibi/preview/lesson.jpg) |
 
-![GPT 娘的 Q 版、侧身设定、正常版](characters/gpt/normal/preview/compare.jpg)
+[Claude 娘双版动图](characters/claude/compare.gif) · [GPT 娘双版动图](characters/gpt/compare.gif) · [白龙侧身设定与正面模型](characters/gpt/normal/preview/README.md)
+
+![Claude 娘正常版与 Q 版的讲解和眨眼](characters/claude/compare.jpg)
+
+![GPT 娘正常版与 Q 版的讲解和眨眼](characters/gpt/compare.jpg)
 
 ## 按角色出片
 
@@ -14,6 +19,8 @@
 
 ```bash
 .venv/bin/python src/studio.py --list
+.venv/bin/python src/studio.py --character claude --variant normal --wind 0.4 --bust 1 --lesson --out output/claude.mp4
+.venv/bin/python src/studio.py --character claude --variant chibi --audio "旁白.wav" --out output/claude.webm
 .venv/bin/python src/studio.py --character gpt --variant normal --lesson --out output/lesson.mp4
 .venv/bin/python src/studio.py --character gpt --variant chibi --audio "旁白.wav" --out output/talk.webm
 .venv/bin/python src/check.py --character gpt --variant normal
@@ -39,7 +46,26 @@ node src/parts.mjs --character gpt --variant normal
 
 ## 物理与动作
 
-Cubism 的 `.physics3.json` 把转头、歪头传给侧发和前发两组摆动。文件中的风力是零。用 `studio.py` 出片时，脚本计算整段曲线，每秒 30 帧、每帧 6 次阻尼积分。头发、肩膀、挂坠和眼部高光分别跟随动作，传给模型的同名参数以脚本为准。发束还叠加了轻微周期摆动。胸口随呼吸和肩膀运动，目前没有独立的胸部弹簧或可调风场。
+两位角色的正常版都有独立的胸部横向和纵向回弹。转身、点头和呼吸产生加速度，分别驱动两组阻尼弹簧。`ParamBustX` 和 `ParamBustY` 控制衣服内部的网格，外沿跟随躯干。Q 版只保留整体呼吸和转身。
+
+| 离线渲染选项 | 默认 | 用法 |
+| --- | --- | --- |
+| `--bust` | 1 | 正常版。0 关闭独立回弹，0.5 减弱，2 最强。 |
+| `--wind` | 0 | 两个版型。−1 至 1，负数向画面左吹，正数向右吹。风力随时间起伏，发梢、侧发和挂坠分别响应。 |
+
+在 Cubism 播放器里，`.physics3.json` 的摆锤响应转头和身体动作，环境风力为零。`studio.py` 离线渲染时先算好整条动作曲线，每秒 30 帧，每帧 6 次阻尼积分，逐帧写入对应参数。风力选项只在离线渲染时生效。关闭风力后还有轻微的待机发丝摆动。模型使用局部二维网格，没有逐根发丝或布料碰撞模拟。
+
+[Claude 回弹对照](characters/claude/normal/preview/motion.gif) · [GPT 回弹对照](characters/gpt/normal/preview/motion.gif) · [Claude 风力对照](characters/claude/normal/preview/wind.gif)
+
+用同一段旁白对照关闭和开启回弹的画面，或检查不同角度下的眨眼与口型。
+
+```bash
+.venv/bin/python src/motion_preview.py --character claude --bust 1
+.venv/bin/python src/pose_audit.py --character claude --out characters/claude/audit
+bash src/collection-preview.sh characters/claude
+```
+
+最后一条命令需要两个版型的本地口播 MP4。两版视频的文件名见 [Claude 娘说明](characters/claude/README.md)。
 
 ## 星图讲师 · A 版
 

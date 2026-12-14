@@ -2,10 +2,58 @@
 
 import argparse
 from pathlib import Path
+
 import numpy as np
+
 from characters import VARIANTS, choose, model_id
+from inertia import bust_tracks, wind_tracks
 from lesson import Lesson
-from perform import DEFAULT_MODEL, FPS, Stage, performance, envelope
+from perform import DEFAULT_MODEL, FPS, Stage, envelope, performance
+from pose_audit import FaceRegions, determinants
+
+BODICE_PARAMS = {"BustX", "BustY"}
+
+
+def check_bodice(stage):
+    """Measure motion in screen pixels while the rest of the pose stays fixed."""
+    model = stage.m
+    names = list(model.GetDrawableIds())
+    cloth, body = names.index("MeshBodice"), names.index("MeshHeadBody")
+    # An exterior edge occurs in one triangle, independent of vertex ordering.
+    faces = np.asarray(model.GetDrawableIndices(cloth)).reshape(-1, 3)
+    edges = np.concatenate([faces[:, [0, 1]], faces[:, [1, 2]], faces[:, [2, 0]]])
+    edges, count = np.unique(np.sort(edges, axis=1), axis=0, return_counts=True)
+    rim = np.unique(edges[count == 1])
+    assert rim.size and np.all(count <= 2), "Invalid bodice topology"
+    rest = {k[5:]: model.GetParamDefaultById(k) for k in stage.ids}
+    rest.update(BustX=0, BustY=0)
+
+    def vertices(index):
+        return np.asarray(model.GetDrawableVertices(index)).reshape(-1, 2) * (stage.n / 2)
+
+    stage.paint(rest)
+    neutral, base = vertices(cloth), vertices(body)
+    interior = np.setdiff1d(np.arange(len(neutral)), rim)
+    assert interior.size, "Bodice has no interior vertices"
+    areas = determinants(neutral, faces)
+    for x in (-1, 1):
+        for y in (-1, 1):
+            stage.paint({**rest, "BustX": x, "BustY": y})
+            assert np.all(determinants(vertices(cloth), faces) * areas > 0), "Inverted fabric"
+    for control in sorted(BODICE_PARAMS):
+        poses = []
+        for endpoint in (-1, 1):
+            stage.paint({**rest, control: endpoint})
+            delta = vertices(cloth) - neutral
+            assert np.isfinite(delta).all(), control
+            assert np.max(np.abs(delta[rim])) < 0.01, f"{control} moved the garment seam"
+            assert np.max(np.abs(vertices(body) - base)) < 0.01, f"{control} moved HeadBody"
+            poses.append(delta[interior])
+        travel = np.abs(poses[1] - poses[0])
+        peak = travel[:, 1].max() if control == "BustY" else travel.max()
+        assert peak > 0.1, f"No visible mesh response to {control}"
+        print(f"{control} peak travel {peak:.2f} px at {stage.n}px, seam fixed.")
+    stage.paint(rest)
 
 
 def check_star_pupils(stage, classic=False):
@@ -28,6 +76,26 @@ def check_star_pupils(stage, classic=False):
     assert np.all(bright[:, 1] > neutral[:, 1] * 1.12)
     assert np.all(np.abs(bright[:, 0] - neutral[:, 0]) < 1)
     assert np.all(measure(0.65, 0)[:, 0] - measure(-0.65, 0)[:, 0] > (9 if classic else 12))
+
+
+def check_oval_pupils(stage, regions):
+    """Check projected pupil travel and visible movement independently in each eye."""
+    pose = performance(0, idle=True)
+    pose.update(AngleX=0, AngleY=0, AngleZ=0, EyeBallY=0, EyeLOpen=1, EyeROpen=1)
+    ids = list(stage.m.GetDrawableIds())
+    pupils = [ids.index("MeshGlimmer" + side) for side in "RL"]
+    centres, images = [], []
+    for direction in (-1, 1):
+        image = stage.draw({**pose, "EyeBallX": direction})
+        images.append(np.asarray(image, dtype=np.float32))
+        centres.append(
+            [np.asarray(stage.m.GetDrawableVertices(i)).reshape(-1, 2)[:, 0].mean() for i in pupils]
+        )
+    assert np.all(np.subtract(centres[1], centres[0]) > 0), "Pupil should follow horizontal gaze"
+    delta = np.abs(images[0][:, :, :3] - images[1][:, :, :3])
+    w, h = np.rint(regions.eye_scale * [70, 40]).astype(int)
+    for x, y in np.rint(regions.eyes).astype(int):
+        assert delta[y-h:y+h, x-w:x+w].mean() > 2, "Missing visible iris motion"
 
 
 def check_narration(limits):
@@ -64,31 +132,46 @@ def check_narration(limits):
             assert lo - 0.0001 <= value <= hi + 0.0001, (i, key, value)
 
 
-def check_stage(stage, limits, eye_rows):
+def check_stage(stage, limits, eye_rows, amber=False):
     import json
     from itertools import product
-    from studio import PRESETS, RANGES, settings, Take, recording
 
-    assert limits.keys() == RANGES.keys()
+    from studio import PRESETS, RANGES, Take, recording, settings
+
+    unused = {"ScaleMark", "IrisTint"} if amber else set()
+    assert limits.keys() == RANGES.keys() - unused
     for k in limits:
         assert np.allclose(limits[k], RANGES[k]), k
     cues = json.loads(Path("art/stage-cues.json").read_text())
     perf = recording("art/story.wav", cues)
     assert not np.any((perf.wink > 0) & (perf.blink > 0))
     reference = Take(perf, cues, settings()).track
+    assert not wind_tracks(reference, 0)
+    left = wind_tracks(reference, -1)
+    right = wind_tracks(reference, 1)
+    assert left.keys() == right.keys() == {"HairFront", "HairSide", "DropSwing"}
+    for key in left:
+        assert np.all((-1 <= left[key]) & (left[key] <= right[key]) & (right[key] <= 1))
+        assert np.mean(right[key] - left[key]) > .1
+    if "ParamBustY" in stage.ids:
+        off, light, strong = [bust_tracks(reference, gain) for gain in (0, 1, 2)]
+        for key in BODICE_PARAMS:
+            assert not off[key].any()
+            assert .1 < np.ptp(light[key]) < np.ptp(strong[key]) <= 2
+            assert np.all(np.abs(light[key]) <= np.abs(strong[key]))
     for look, motion in product(PRESETS, repeat=2):
         take = Take(perf, cues, settings(look, {"motion": motion}))
         for k in ("MouthOpenY", "Round"):
             assert np.array_equal(reference[k], take.track[k])
-        for k, v in take.track.items():
-            lo, hi = limits[k]
+        for k, (lo, hi) in limits.items():
+            v = take.track[k]
             assert np.min(v) >= lo - 1e-5 and np.max(v) <= hi + 1e-5, k
         for k in ("DropSwing", "HairFront", "HairSide", "CatchX", "CatchY"):
             assert np.ptp(take.track[k]) > 0.025, k
         # Moving all iris layers must leave closed eyelids unaffected.
         pose = take.values(0)
         pose.update(EyeLOpen=0, EyeROpen=0, Sparkle=1)
-        def sample(direction):
+        def sample(direction, pose=pose):
             img = stage.draw({**pose, "CatchX": direction, "EyeBallX": direction})
             return np.asarray(img)[eye_rows, 260:840, :3].astype(float)
         assert np.abs(sample(-1) - sample(1)).mean() < 0.15
@@ -107,20 +190,33 @@ def main():
         args.model = choose(parser, args.character or "gpt", args.variant or "normal").model
     args.model = args.model or DEFAULT_MODEL
     Path(".work").mkdir(exist_ok=True)
+    regions = FaceRegions.load(args.model)
+    amber = regions is not None
+    scene = Lesson("Claude 娘" if amber else "GPT 娘")
     stage = Stage(args.model)
-    scene = Lesson()
     try:
         m = stage.m
         meshes = set(m.GetDrawableIds())
         classic = (Path(args.model) / "GPTChan-Classic.model3.json").is_file()
         eye_rows = slice(334, 448) if classic else slice(440, 612)
-        studio = classic or (Path(args.model) / "GPTChan-Stage.model3.json").is_file()
+        if regions:
+            eye_rows = regions.eye_rows
+        studio = amber or classic or (Path(args.model) / "GPTChan-Stage.model3.json").is_file()
         speech = studio or (Path(args.model) / "GPTChan-Speech.model3.json").is_file()
-        assert len(stage.ids) == (27 if studio else 22)
-        assert len(meshes) == (30 if studio else 23 if speech else 19)
+        normal = classic or model_id(args.model) == "ClaudeChan-Normal"
+        bodice = "MeshBodice" in meshes
+        assert bodice == normal, "Only normal variants should have bodice controls"
+        controls = {k[5:] for k in stage.ids} & BODICE_PARAMS
+        assert controls == (BODICE_PARAMS if bodice else set()), "Incomplete bodice rig"
+        assert len(stage.ids) == (25 if amber else 27 if studio else 22) + len(controls)
+        base_meshes = 24 if amber else 30 if studio else 23 if speech else 19
+        assert len(meshes) == base_meshes + int(bodice)
         if speech:
-            for part in ("Open", "Tongue", "Teeth", "Fangs", "Rim", "Line"):
+            for part in ("Open", "Tongue", "Teeth", "Rim", "Line"):
                 assert "MeshMouth" + part in meshes
+            assert ("MeshMouthFangs" in meshes) == (not amber)
+        if amber:
+            assert not any(name.startswith(("MeshScales", "MeshIce", "MeshPetal")) for name in meshes)
         assert "MeshMascot" not in meshes
         for side in "LR":
             for part in ["Iris", "Lash", "Brow", "Sclera"]:
@@ -134,7 +230,13 @@ def main():
         }
         if studio:
             from studio import EXTRA
-            check_stage(stage, limits, eye_rows)
+            if bodice:
+                # These two channels are driven separately from Take's facial tracks.
+                for key in BODICE_PARAMS:
+                    bounds = limits.pop(key)
+                    assert np.allclose(bounds, (-1, 1)), key
+                check_bodice(stage)
+            check_stage(stage, limits, eye_rows, amber)
             limits = {k: v for k, v in limits.items() if k not in EXTRA}
         for i, (amplitude, vowel) in enumerate(zip(amp, form)):
             pose = performance(i / FPS, amplitude, vowel, True)
@@ -156,11 +258,15 @@ def main():
             return np.asarray(img)[eye_rows, 312:800, :3].astype(float)
 
         assert np.abs(gaze(1) - gaze(-1)).mean() < 0.15
-        pose.update(EyeLOpen=1, EyeROpen=1)
-        assert np.abs(gaze(1) - gaze(-1)).mean() > 2
+        if not regions:
+            pose.update(EyeLOpen=1, EyeROpen=1)
+            assert np.abs(gaze(1) - gaze(-1)).mean() > 2
         check_narration(limits)
         print("Verified lip sync shapes, pauses and narration parameter ranges.")
-        if model_id(args.model) == "GPTChan-Dragon" or speech:
+        if regions:
+            check_oval_pupils(stage, regions)
+            print("Verified both oval pupils and visible gaze tracking.")
+        elif model_id(args.model) == "GPTChan-Dragon" or speech:
             check_star_pupils(stage, classic)
             print("Verified persistent star pupils, dilation and gaze tracking.")
         print("Verified native mesh count, parameters, expressions, and iris clipping.")

@@ -48,6 +48,16 @@ def project(root, models, media):
     yield from Path(".").glob("requirements*.txt")
     for ext in ("py", "mjs", "js", "html"):
         yield from Path("src").glob(f"[!.]*.{ext}")
+    if len(models) > 1:
+        yield Path("src/collection-preview.sh")
+        if root.name == "gpt":
+            yield Path("src/classic-previews.sh")
+        for name in ("compare.jpg", "compare.gif", "README.md", "prompts.md"):
+            if (root / name).exists():
+                yield root / name
+        for item in (root / "audit").glob("[!.]*"):
+            if item.suffix.lower() in PREVIEW:
+                yield item
     for name in (
         "story.wav",
         "story.txt",
@@ -61,9 +71,10 @@ def project(root, models, media):
         folder = root / variant
         for name in ("base.png", "layers.svg", "layers.psd"):
             yield folder / "art" / name
-        config = folder / "art" / "rig.json"
-        if config.exists():
-            yield config
+        for name in ("rig.json", "concept.png"):
+            item = folder / "art" / name
+            if item.exists():
+                yield item
         yield from runtime(folder / "model", model)
         for preview in (folder / "preview", folder / "preview/audit"):
             for item in preview.glob("[!.]*"):
@@ -97,6 +108,8 @@ tar -xjf .work/sense-voice.tar.bz2 -C .work
 ```
 
 示例课件的字幕和示意图与自带旁白同步。换用自己的录音时，可直接渲染透明角色。
+正常版支持胸部惯性参数 `--bust`，默认 1，设 0 关闭，最大 2。Q 版保留整体呼吸。
+两版都支持 `--wind`，取值从 −1（吹向左）到 1（吹向右），默认 0。
 
 ```bash
 .venv/bin/python src/studio.py --character {character} --variant {variant} --audio "旁白.wav" --out output/角色.webm

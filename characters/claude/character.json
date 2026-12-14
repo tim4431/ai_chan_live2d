@@ -1,0 +1,7 @@
+{
+  "name": "Claude 娘",
+  "models": {
+    "normal": "ClaudeChan-Normal",
+    "chibi": "ClaudeChan-Chibi"
+  }
+}

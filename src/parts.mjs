@@ -1,6 +1,7 @@
 // Texture primitives in the 1254px character coordinate system. Each group is
 // a separate Cubism drawable. The moving sclera masks its iris at render time.
-import {readFileSync,writeFileSync} from 'node:fs'
+import {align,portrait} from './amber.mjs'
+import {existsSync,readFileSync,writeFileSync} from 'node:fs'
 import {parseArgs} from 'node:util'
 const {values: opts}=parseArgs({options:{
   character:{type:'string'}, variant:{type:'string'},
@@ -16,6 +17,8 @@ if(opts.character && (opts.speech||opts.dragon)) throw new Error('Legacy GPT mod
 const folder=variant ? `characters/${character}/${variant}/art` : null
 if(folder && !JSON.parse(readFileSync(`characters/${character}/character.json`)).models[variant])
   throw new Error('Unknown character variant')
+const rig=folder && existsSync(folder+'/rig.json') ? JSON.parse(readFileSync(folder+'/rig.json')) : null
+const amber=rig?.style==='amber'
 const classic=variant==='normal'
 const stage=Boolean(variant)
 const speech=stage || process.argv.includes('--speech')
@@ -32,17 +35,19 @@ function register(id){
   function place(x,y,cx,cy,sx,sy,slant=0){
     return [sx,slant,0,sy,cx-sx*x,cy-sy*y-slant*x]
   }
+  if(amber) return align(rig,id,place)
   if(/^(Mouth|Lip)/.test(id)) return place(639,722,634,510,.744,.644)
   if(/^(Blush|Scales)/.test(id)) return place(637,664,631,462,.66,.57)
-  if(/^(HeadBody|Drop|TopLock)/.test(id)) return [1,0,0,1,0,0]
+  if(/^(HeadBody|Drop|TopLock|Bodice)/.test(id)) return [1,0,0,1,0,0]
   const x=637-side*106, cx=631-side*70
   const dy=side===1?0:-2
   if(id.startsWith('Brow')) return place(x,493+dy,cx,365,.66,.60)
   return place(x,606+dy,cx,424,.656,.48,.057*side)
 }
 function add(id,body,off=false){
-  const transform=classic?'translate(-13 17) scale(.816)':'translate(19.72 39.44) scale(.766)'
-  if(classic) body=`<g transform="matrix(${register(id).join(' ')})">${body}</g>`
+  const transform=amber ? 'translate('+rig.frame.slice(0,2).join(' ')+') scale('+rig.frame[2]+')'
+    : classic?'translate(-13 17) scale(.816)':'translate(19.72 39.44) scale(.766)'
+  if(classic||amber) body=`<g transform="matrix(${register(id).join(' ')})">${body}</g>`
   groups.push(`<g id="${id}" transform="${transform}" ${off?'display="none"':''}>${body}</g>`)
 }
 function crop(d,id){
@@ -68,11 +73,15 @@ const lashes=grad('lashes',[['#371636'],['#3f193b'],['#642744'],['#bf7076']])
 const pupil=grad('pupil',[['#1d1132'],['#30194b'],['#632f79',.9]])
 const lip=grad('lip',[['#6b2843'],['#a23e5a'],['#e37787']])
 const tongue=grad('tongue',[['#ff8797'],['#ffb09e']])
+if(amber){
+  portrait(rig,classic,{add,crop,grad,path,oval})
+}else{
 if(classic){
   const base='M0 1254 V0 H533 V115 H718 V0 H1254 V1254Z'
   const strand=grad('ivory',[['#f7f1ff'],['#e3d6f5'],['#ece5fc']])
   const tassel='M821 492 H843 L869 545 V566 H855 L856 586 H807 L810 542Z'
   add('HeadBody',crop(base,'HeadBody')+path(tassel,strand))
+  add('Bodice',crop('M401 700 H859 V1066 H401Z','bodice'))
   add('TopLock',crop('M533 0 H718 V118 H533Z','top'))
   add('Drop',crop('M827 492 L840 492 L864 543 L867 561 L852 565 L853 584 H811 L815 536Z','drop'))
 }else{
@@ -145,6 +154,7 @@ function eye(side){
 }
 eye('R')
 eye('L')
+}
 // Fine tapered lip corners, soft tongue, and a small lower-lip glint.
 if(speech){
   // MouthOpen is also the Cubism clipping source. The rim is drawn last.
@@ -152,7 +162,7 @@ if(speech){
   add('MouthOpen',path(opening,lip),true)
   add('MouthTongue',path('M606 748 Q612 730 631 729 Q639 730 647 729 Q666 730 672 748 L672 760 H606Z',tongue)+
     oval(628,735,5,1.6,'#ffdbcb'),true)
-  add('MouthFangs',path('M615 714 Q616 722 620 726 Q624 721 625 714 M653 714 Q654 721 658 726 Q662 722 663 714Z','#fff9fa'),true)
+  if(!amber) add('MouthFangs',path('M615 714 Q616 722 620 726 Q624 721 625 714 M653 714 Q654 721 658 726 Q662 722 663 714Z','#fff9fa'),true)
   add('MouthTeeth',path('M606 706 H672 V717 Q639 720 606 717Z','#fff9fa')+
     path('M606 714 Q639 712 672 714 V717 Q639 715 606 717Z','#ead7e6'),true)
   add('MouthRim',path(opening,'none','#873550',2.25),true)
@@ -161,7 +171,11 @@ if(speech){
   path('M610 717 Q639 713 668 717 L664 720 Q638 718 614 721Z','#fff3f2')+
   (dragon?path('M616 719 Q619 724 621 727 Q623 726 625 718 M653 718 Q655 724 657 727 Q660 725 662 719','#fff3f2'):'')+
   oval(628,733,4.2,1.5,'#ffdbcb'),true)
-add('MouthLine',dragon
+if(amber) {
+  const line=classic ? 'M610 719 Q639 728 668 719 Q639 731 610 719Z'
+    : 'M610 718 C615 725 629 727 639 720 C649 727 663 725 668 718'
+  add('MouthLine',path(line,classic?'#923f28':'none','#843e2a',classic?1.2:1.95))
+}else add('MouthLine',dragon
   ? path('M613 719 Q638 726 666 719 Q651 726 639 726 Q628 726 613 719Z','#80334d')+
     path('M614 719 Q637 726 665 719','none','#9f5865',1.3)
   : path('M618 719 Q630 724 640 722 Q651 724 660 719 Q653 726 640 724 Q630 727 618 719Z','#70243e')+
