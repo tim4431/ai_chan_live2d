@@ -172,9 +172,12 @@ if(speech){
   (dragon?path('M616 719 Q619 724 621 727 Q623 726 625 718 M653 718 Q655 724 657 727 Q660 725 662 719','#fff3f2'):'')+
   oval(628,733,4.2,1.5,'#ffdbcb'),true)
 if(amber) {
-  const line=classic ? 'M610 719 Q639 728 668 719 Q639 731 610 719Z'
-    : 'M610 718 C615 725 629 727 639 720 C649 727 663 725 668 718'
-  add('MouthLine',path(line,classic?'#923f28':'none','#843e2a',classic?1.2:1.95))
+  // The closed line rests on the same baseline as the speech aperture.
+  // Taper both ends symmetrically without baking a smile or frown into it.
+  const span = classic ? 29 : 27
+  const left = 639 - span, right = 639 + span
+  add('MouthLine',path(`M${left} 722 Q${left+4} 720.8 625 720.9 H653 Q${right-4} 720.8 ${right} 722 Q${right-4} 723.2 653 723.1 H625 Q${left+4} 723.2 ${left} 722Z`, '#783e32')+
+    path('M629 722 H649','none','#c7826882',1.2))
 }else add('MouthLine',dragon
   ? path('M613 719 Q638 726 666 719 Q651 726 639 726 Q628 726 613 719Z','#80334d')+
     path('M614 719 Q637 726 665 719','none','#9f5865',1.3)

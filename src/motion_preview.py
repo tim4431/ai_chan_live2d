@@ -18,7 +18,7 @@ from studio import Take, background, frame, recording, settings
 def preview(actor, strength):
     cues = json.loads(Path("art/stage-cues.json").read_text())
     audio = Path("art/story.wav")
-    take = Take(recording(audio, cues), cues, settings())
+    take = Take(recording(audio, cues), cues, settings(), character=actor.key)
     tracks = bust_tracks(take.track, strength, FPS)
     first, last = 455, 548
     movie = actor.preview / "motion.mp4"

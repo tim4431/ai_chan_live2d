@@ -52,7 +52,7 @@ def project(root, models, media):
         yield Path("src/collection-preview.sh")
         if root.name == "gpt":
             yield Path("src/classic-previews.sh")
-        for name in ("compare.jpg", "compare.gif", "README.md", "prompts.md"):
+        for name in ("compare.jpg", "compare.gif", "eyes.jpg", "expressions.jpg", "README.md", "prompts.md"):
             if (root / name).exists():
                 yield root / name
         for item in (root / "audit").glob("[!.]*"):
@@ -109,7 +109,9 @@ tar -xjf .work/sense-voice.tar.bz2 -C .work
 
 示例课件的字幕和示意图与自带旁白同步。换用自己的录音时，可直接渲染透明角色。
 正常版支持胸部惯性参数 `--bust`，默认 1，设 0 关闭，最大 2。Q 版保留整体呼吸。
-两版都支持 `--wind`，取值从 −1（吹向左）到 1（吹向右），默认 0。
+两版均支持风效，默认无风。`--wind` 从 −1（向左）到 1（向右），绝对值控制风力。
+`--wind-speed` 是阵风节奏的倍数，范围 0 至 3。单独使用时向右吹，设为 0 关闭。
+试用 `--wind 0.8 --wind-speed 0.55` 与 `--wind 0.8 --wind-speed 2` 对比慢风和快风。
 
 ```bash
 .venv/bin/python src/studio.py --character {character} --variant {variant} --audio "旁白.wav" --out output/角色.webm

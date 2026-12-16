@@ -55,6 +55,18 @@ ink=0x161a28
     " -loop 0 "$out/compare.gif"
 
 if [[ ${out%/} == characters/claude ]]; then
+    # Show the closed seam, a spoken vowel and the wink at identical times.
+    "$ffmpeg_bin" -hide_banner -loglevel error -y -i "$normal" -i "$chibi" -filter_complex "
+        [0:v]select='eq(n,3)+eq(n,129)+eq(n,804)',crop=410:254:335:217,scale=600:372:flags=lanczos,
+        tile=1x3:padding=10:color=$ink[a];
+        [1:v]select='eq(n,3)+eq(n,129)+eq(n,804)',crop=820:508:130:380,scale=600:372:flags=lanczos,
+        tile=1x3:padding=10:color=$ink[b];
+        [a][b]xstack=inputs=2:layout=0_0|610_0:fill=$ink,
+        pad=1238:1228:14:78:$ink,format=yuv444p,
+        drawtext=fontfile=$font:text='正常版':fontsize=36:fontcolor=0xffd4b1:x=314-text_w/2:y=38-text_h/2,
+        drawtext=fontfile=$font:text='Q 版':fontsize=36:fontcolor=0xc4e9f2:x=924-text_w/2:y=38-text_h/2
+        " -frames:v 1 -q:v 1 "$out/expressions.jpg"
+
     for variant in normal chibi; do
         dir=$out/$variant/preview
         if [[ -f "$dir/lesson.mp4" ]]; then

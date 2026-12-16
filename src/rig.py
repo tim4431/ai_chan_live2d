@@ -162,7 +162,8 @@ def articulate(name, x, y, opening, form, rounding):
     if name == "MouthLine":
         corner = np.minimum(((x - 639) / 22) ** 2, 1.0)
         width = (0.85 + 0.28 * form + 0.12 * opening) * (1 - 0.51 * rounding)
-        return 639 + (x - 639) * width, y - 8 * form * corner, max(0, 1 - opening / 0.13)
+        lift = 4.0 if PROFILE else 8.0
+        return 639 + (x - 639) * width, y - lift * form * corner, max(0, 1 - opening / 0.13)
 
     # The lip seal starts at y=722. U/O lower the corners and lift both
     # sides of the upper lip less than I. Teeth retain their own dimensions.
@@ -190,7 +191,8 @@ def articulate(name, x, y, opening, form, rounding):
         x = 639 + (x - 639) * scale
         y = top + (y - 715) * max(0.02, (bottom - top) / 36)
     corner = np.minimum(((x - 639) / (34 * scale)) ** 2, 1)
-    y -= (1 - rounding) * (3 + 7 * form) * corner
+    lift = (0.6 + 5 * form) if PROFILE else (3 + 7 * form)
+    y -= (1 - rounding) * lift * corner
     # Shape an O without pinching the corners at the upper edge.
     if name in ("MouthOpen", "MouthRim"):
         y += 6 * rounding * opening * corner

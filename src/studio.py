@@ -12,7 +12,7 @@ from PIL import Image
 import lipsync
 from characters import VARIANTS, catalog, choose
 from inertia import bust_tracks, spring, wind_tracks
-from narrate import LIMITS, Performance, frame
+from narrate import LIMITS, MOODS, Performance, frame
 from perform import FPS, SIZE, Encode, Stage
 
 MODEL = "characters/gpt/chibi/model"
@@ -104,7 +104,7 @@ def recording(audio, cues):
 class Take:
     """Precompute all secondary motions, so seeks and offline renders agree."""
 
-    def __init__(self, perf, cues, choice):
+    def __init__(self, perf, cues, choice, *, character="gpt"):
         self.n = perf.n
         t = np.arange(perf.n) / FPS
         face = PRESETS[choice["look"]]["style"]
@@ -145,6 +145,27 @@ class Take:
             0.65 + 0.35 * speak
         )
         p["Sparkle"] = face["star"] + p["Sparkle"] * 0.61 + 0.13 * perf.lift
+        if character == "claude":
+            # Let the brows and lids carry the expression during a pause.
+            # Smooth the attention shift without delaying the actual blink.
+            focus = follow(perf.f["focus"] + .35 * perf.f["ponder"], 2.4, .95)
+            inquiry = follow(perf.f["inquiry"], 2.7, .92)
+            for side in "LR":
+                p[f"Eye{side}Open"] *= .91 - .035 * focus - .035 * inquiry
+                p[f"Eye{side}Smile"] *= .69
+                p[f"Brow{side}Angle"] = .56 * p[f"Brow{side}Angle"] + .10
+                brow = p[f"Brow{side}Y"] * .7 + (.08 if side == "L" else -.025) * inquiry
+                p[f"Brow{side}Y"] = follow(brow, 3.5, .91)
+            p["EyeBallY"] = .76 * p["EyeBallY"] - .19 - .09 * focus
+            # Suppress residual vowel shapes and mood offsets at closed lips.
+            # Preserve explicit smiles and the short softening at a wink.
+            spoken = np.clip(p["MouthOpenY"] / .18, 0, 1)
+            happy = np.maximum(0, perf.f["happy"] - MOODS["neutral"]["happy"])
+            rest = .34 * perf.wink + .30 * happy - .24 * perf.f["sad"]
+            form = p["MouthForm"] - .18 * (1 - .3 * p["Round"])
+            p["MouthForm"] = rest + (form - rest) * spoken**2 * (3 - 2 * spoken)
+            p["Tere"] *= .38
+            p["Sparkle"] *= .50
         for k, offset in timeline(cues, t):
             p[k] += offset
         for k, lim in {"AngleX": 18, "AngleY": 13, "AngleZ": 19}.items():
@@ -215,8 +236,12 @@ def run():
         ap.add_argument("--" + name, choices=PRESETS)
     ap.add_argument("--scales", type=float, help="Scale opacity, 0 to 1")
     ap.add_argument(
-        "--wind", type=float, default=0.0,
-        help="Breeze from -1 (blow left) to 1 (blow right), default 0",
+        "--wind", type=float,
+        help="Strength from -1 (blow left) to 1 (blow right), normally off",
+    )
+    ap.add_argument(
+        "--wind-speed", type=float,
+        help="Gust tempo from 0 (off) to 3, default 1. Alone, implies --wind 1.",
     )
     ap.add_argument(
         "--bust",
@@ -235,6 +260,12 @@ def run():
     args = ap.parse_args()
     if not 0 <= args.bust <= 2:
         ap.error("--bust must be between 0 and 2")
+    if args.wind is None:
+        args.wind = 1.0 if args.wind_speed is not None else 0.0
+    if args.wind_speed is None:
+        args.wind_speed = 1.0
+    if not 0 <= args.wind_speed <= 3:
+        ap.error("--wind-speed must be between 0 and 3")
     if not -1 <= args.wind <= 1:
         ap.error("--wind must be between -1 and 1")
     if args.list:
@@ -264,8 +295,8 @@ def run():
         choice = settings(custom={**choice, "scales": args.scales})
     print(choice, flush=True)
     cues = json.loads(args.cues.read_text()) if args.cues else {}
-    take = Take(recording(args.audio, cues), cues, choice)
-    take.track.update(wind_tracks(take.track, args.wind, FPS))
+    take = Take(recording(args.audio, cues), cues, choice, character=actor.key)
+    take.track.update(wind_tracks(take.track, args.wind, FPS, speed=args.wind_speed))
     if actor.variant == "normal":
         take.track.update(bust_tracks(take.track, args.bust, FPS))
     lesson = lesson_scene(choice["scene"], actor.name) if args.lesson else None

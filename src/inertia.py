@@ -50,29 +50,32 @@ def bust_tracks(track, strength=1.0, fps=30):
     }
 
 
-def wind_tracks(track, wind=0.0, fps=30):
-    """Signed screen-space breeze. Return only wind-affected channels."""
+def wind_tracks(track, wind=0.0, fps=30, *, speed=1.0):
+    """Signed breeze with independent gust tempo. Speed is a ratio, not m/s."""
     if not -1 <= wind <= 1:
         raise ValueError("Wind must be between -1 and 1")
-    if wind == 0:
+    if not 0 <= speed <= 3:
+        raise ValueError("Wind speed must be between 0 and 3")
+    if wind == 0 or speed == 0:
         return {}
     t = np.arange(len(track["HairFront"])) / fps
-    # A slow envelope and faster eddies, ramped in from rest. No random state
-    # so an arbitrary still uses the exact same breeze as a frame in a movie.
-    speed = (
+    # Only the passing gusts run on scaled time. The startup envelope and
+    # all three damped oscillators stay on real time so fast gusts still lag.
+    phase = t * speed
+    flow = (
         wind
         * (1 - np.exp(-3.2 * t))
         * (
-            0.69
-            + 0.20 * np.sin(2.14 * t)
-            + 0.11 * np.sin(5.67 * t + 0.6)
-            + 0.06 * np.sin(11.3 * t)
+            0.66
+            + 0.29 * np.sin(2.14 * phase)
+            + 0.12 * np.sin(5.67 * phase + 0.6)
+            + 0.05 * np.sin(11.3 * phase)
         )
     )
-    drag = speed * np.abs(speed)
+    drag = flow * np.abs(flow)
     responses = {
-        "HairFront": spring(drag, 2.85, 0.44, fps) * 0.65,
-        "HairSide": spring(drag, 1.55, 0.65, fps) * 0.67,
-        "DropSwing": spring(drag, 1.83, 0.40, fps) * 0.38,
+        "HairFront": spring(drag, 2.85, 0.44, fps) * 0.86,
+        "HairSide": spring(drag, 1.55, 0.65, fps) * 0.84,
+        "DropSwing": spring(drag, 1.83, 0.40, fps) * 0.58,
     }
     return {key: np.clip(track[key] + value, -1, 1) for key, value in responses.items()}

@@ -145,14 +145,32 @@ def check_stage(stage, limits, eye_rows, amber=False):
     cues = json.loads(Path("art/stage-cues.json").read_text())
     perf = recording("art/story.wav", cues)
     assert not np.any((perf.wink > 0) & (perf.blink > 0))
-    reference = Take(perf, cues, settings()).track
+    character = "claude" if amber else "gpt"
+    reference = Take(perf, cues, settings(), character=character).track
+    if amber:
+        # A closed mouth in a neutral pause shouldn't retain the previous
+        # vowel shape. A wink and explicit emotion cues may lift the corners.
+        pause = (reference["MouthOpenY"] == 0) & (perf.wink == 0)
+        pause &= (perf.f["happy"] <= .24) & (perf.f["sad"] == 0)
+        assert pause.any() and np.allclose(reference["MouthForm"][pause], 0)
     assert not wind_tracks(reference, 0)
+    assert not wind_tracks(reference, 1, speed=0)
     left = wind_tracks(reference, -1)
     right = wind_tracks(reference, 1)
     assert left.keys() == right.keys() == {"HairFront", "HairSide", "DropSwing"}
     for key in left:
         assert np.all((-1 <= left[key]) & (left[key] <= right[key]) & (right[key] <= 1))
         assert np.mean(right[key] - left[key]) > .1
+    # Measure gust tempo in isolation, without adding speech or pose motion.
+    held = {key: np.zeros(FPS * 24) for key in left}
+    for speed in (.55, 1, 2, 3):
+        fast = wind_tracks(held, 1, speed=speed)
+        reverse = wind_tracks(held, -1, speed=speed)
+        for key, v in fast.items():
+            assert np.allclose(reverse[key], -v) and np.max(np.abs(v)) <= 1
+            spectrum = abs(np.fft.rfft(v - v.mean()))
+            peak = np.fft.rfftfreq(len(v), 1 / FPS)[spectrum.argmax()]
+            assert abs(peak - speed * 2.14 / (2 * np.pi)) <= FPS / len(v)
     if "ParamBustY" in stage.ids:
         off, light, strong = [bust_tracks(reference, gain) for gain in (0, 1, 2)]
         for key in BODICE_PARAMS:
@@ -160,7 +178,7 @@ def check_stage(stage, limits, eye_rows, amber=False):
             assert .1 < np.ptp(light[key]) < np.ptp(strong[key]) <= 2
             assert np.all(np.abs(light[key]) <= np.abs(strong[key]))
     for look, motion in product(PRESETS, repeat=2):
-        take = Take(perf, cues, settings(look, {"motion": motion}))
+        take = Take(perf, cues, settings(look, {"motion": motion}), character=character)
         for k in ("MouthOpenY", "Round"):
             assert np.array_equal(reference[k], take.track[k])
         for k, (lo, hi) in limits.items():
