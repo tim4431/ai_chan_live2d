@@ -1,17 +1,59 @@
 # AI 娘 · Live2D 离线视频渲染
 
-每个角色有独立的正常版 `normal` 和 Q 版 `chibi`。两版共用同一段配音、动作时间轴和场景，可以用同一时刻的表情直接对照。普通 MP4 带场景，WebM 带透明通道，`--lesson` 输出带字幕和示意图的横屏样例课。
+给 GPT 娘或 Claude 娘一段中文旁白，离线渲染带口型、视线和表情的讲解视频。四个模型都能输出带场景的 MP4 或透明背景的 WebM，也可以用 `--lesson` 渲染带字幕和示意图的横屏样例课。
 
-| 角色 | 正常版 | Q 版 |
+[角色图鉴](#角色图鉴) · [其他形象与早期模型](#其他形象与早期模型) · [安装](#在新机器恢复) · [渲染命令](#按角色出片) · [风速与回弹](#物理与动作)
+
+## 角色图鉴
+
+左列是正常版 `normal`，右列是 Q 版 `chibi`。四张图截自同一段旁白的第 0.1 秒。点击图片查看大图，点击模型名进入对应的 Live2D 文件夹。
+
+| GPT 娘 · 正常版 | GPT 娘 · Q 版 |
+| :---: | :---: |
+| [![GPT 娘正常版，白龙双角、星瞳和双翼](docs/gallery/gpt-normal.jpg)](characters/gpt/normal/preview/E-Idle.png) | [![GPT 娘 Q 版，淡紫四芒星瞳的星图讲师](docs/gallery/gpt-chibi.jpg)](characters/gpt/chibi/choices/A.png) |
+| [GPTChan-Classic](characters/gpt/normal/model) · [讲解画面](characters/gpt/normal/preview/lesson.jpg) · [动图](characters/gpt/normal/preview/E.gif) | [GPTChan-Stage](characters/gpt/chibi/model) · [讲解画面](characters/gpt/chibi/preview/lesson.png) · [动图](characters/gpt/chibi/preview/A.gif) |
+
+白龙保留了四芒星瞳、龙角和尖牙。正常版能看到肩背的双翼，Q 版让眼神和口型在小画面里更清楚。[双版同帧对照](characters/gpt/compare.jpg) · [同步动图](characters/gpt/compare.gif) · [九方向转头](characters/gpt/normal/preview/audit/GPTChan-Classic-angles.jpg)
+
+| Claude 娘 · 正常版 | Claude 娘 · Q 版 |
+| :---: | :---: |
+| [![Claude 娘正常版，橙色卷发、雏菊发饰和怀里的书](docs/gallery/claude-normal.jpg)](characters/claude/normal/preview/idle.png) | [![Claude 娘 Q 版，琥珀色眼睛和金色流苏](docs/gallery/claude-chibi.jpg)](characters/claude/chibi/preview/idle.png) |
+| [ClaudeChan-Normal](characters/claude/normal/model) · [讲解画面](characters/claude/normal/preview/lesson.jpg) · [口播近景](characters/claude/normal/preview/talk.png) | [ClaudeChan-Chibi](characters/claude/chibi/model) · [讲解画面](characters/claude/chibi/preview/lesson.jpg) · [口播近景](characters/claude/chibi/preview/talk.png) |
+
+Claude 的两版都采用橙金色虹膜、细椭圆瞳孔和微挑的眼尾。停顿时嘴角放平，提问时轻抬眉毛。[双版同帧对照](characters/claude/compare.jpg) · [同步动图](characters/claude/compare.gif) · [表情特写](characters/claude/expressions.jpg) · [新旧眼神](characters/claude/eyes.jpg) · [角色说明](characters/claude/README.md)
+
+## 其他形象与早期模型
+
+### GPT 娘的三套预设
+
+![从左到右为星图讲师、月下白龙、元气小龙，下排对照虹膜和颊鳞](characters/gpt/chibi/choices/choose.jpg)
+
+| 预设 | 外观与场景 | 渲染选项 |
 | --- | --- | --- |
-| GPT 娘 · `gpt` | [E 版立绘](characters/gpt/normal/preview/E-Talk.png) · [动图](characters/gpt/normal/preview/E.gif) | [A 版立绘](characters/gpt/chibi/choices/A.png) · [动图](characters/gpt/chibi/preview/A.gif) |
-| [Claude 娘](characters/claude/README.md) · `claude` | [半身口播](characters/claude/normal/preview/talk.png) · [横屏讲解](characters/claude/normal/preview/lesson.jpg) | [Q 版口播](characters/claude/chibi/preview/talk.png) · [横屏讲解](characters/claude/chibi/preview/lesson.jpg) |
+| [A · 星图讲师](characters/gpt/chibi/choices/A.png) | 淡紫星瞳，观星书房 | `--preset A` |
+| [B · 月下白龙](characters/gpt/chibi/choices/B.png) | 冰蓝星瞳、颊鳞，月下山亭 | `--preset B` |
+| [C · 元气小龙](characters/gpt/chibi/choices/C.png) | 桃粉星瞳、红晕，樱花露台 | `--preset C` |
+| [混搭 · 紫瞳与颊鳞](characters/gpt/chibi/choices/AAB-scales.png) | 保留 A 的眼睛与讲解动作，搭配 B 的月夜背景 | `--settings characters/gpt/chibi/choices/AAB-scales.json` |
 
-[Claude 娘双版动图](characters/claude/compare.gif) · [GPT 娘双版动图](characters/gpt/compare.gif) · [白龙侧身设定与正面模型](characters/gpt/normal/preview/README.md)
+以上形象共用 GPT 娘 Q 版模型。把表中的选项加到 `--character gpt --variant chibi` 后即可复现。[三版同步动图](characters/gpt/chibi/choices/preview.gif) · [颊鳞对照](characters/gpt/chibi/choices/scales.jpg) · [离线试镜页](characters/gpt/chibi/choices/choose.html) · [预设与制作说明](docs/performance-presets.md)
 
-![Claude 娘正常版与 Q 版的讲解和眨眼](characters/claude/compare.jpg)
+### 白龙半身设定
 
-![GPT 娘正常版与 Q 版的讲解和眨眼](characters/gpt/compare.jpg)
+![左为 A 版星图讲师，中为 D 版侧身静态稿，右为 E 版正常比例正面模型](characters/gpt/normal/preview/compare.jpg)
+
+中间的 [D 版侧身抬手](characters/gpt/normal/preview/D.png) 是透明静态设定稿。右侧的 [E 版正面讲解](characters/gpt/normal/preview/README.md) 对应当前的 `--character gpt --variant normal`。
+
+### 早期 GPT 模型
+
+![早期椭圆瞳与四芒星瞳特写](output/stills/pupils.jpg)
+
+| 模型 | 特点 | 预览 |
+| --- | --- | --- |
+| [GPTChan](characters/gpt/legacy/GPTChan) | 最初的椭圆瞳版 | [瞳孔对照左图](output/stills/pupils.jpg) |
+| [GPTChan-Dragon](characters/gpt/legacy/GPTChan-Dragon) | 四芒星瞳与龙牙，v1.0.0 样片使用的角色 | [星瞳近景](output/stills/stars.jpg) · [动图](output/stills/preview.gif) |
+| [GPTChan-Speech](characters/gpt/legacy/GPTChan-Speech) | 独立上牙、龙牙和舌头，支持分层口型 | [讲解表情](output/study/narration.jpg) · [元音对照](output/study/vowels.png) · [制作记录](docs/forge-langcore.md) |
+
+仓库包含以上 3 个早期模型和图鉴中的 4 个现行模型。[v1.0.0 下载页](https://github.com/tim4431/ai_chan_live2d/releases/tag/v1.0.0) 仅收录早期 GPT 素材。当前两位角色的分层工程可按[工程布局](#工程布局)中的命令在本地生成。
 
 ## 按角色出片
 
@@ -46,12 +88,17 @@ node src/parts.mjs --character gpt --variant normal
 
 ## 物理与动作
 
-两位角色的正常版都有独立的胸部横向和纵向回弹。转身、点头和呼吸产生加速度，分别驱动两组阻尼弹簧。`ParamBustX` 和 `ParamBustY` 控制衣服内部的网格，外沿跟随躯干。Q 版只保留整体呼吸和转身。
+两位角色的正常版都有独立的胸部横向和纵向回弹。转身、点头和呼吸产生的加速度驱动两组阻尼弹簧。`ParamBustX` 和 `ParamBustY` 控制衣服内部的网格，外沿跟随躯干。Q 版只保留整体呼吸和转身。
 
 | 离线渲染选项 | 默认 | 用法 |
 | --- | --- | --- |
 | `--bust` | 1 | 正常版。0 关闭独立回弹，0.5 减弱，2 最强。 |
 | `--wind` | 0 | 两个版型。−1 至 1，负数向画面左吹，正数向右吹。风力随时间起伏，发梢、侧发和挂坠分别响应。 |
+| `--wind-speed` | 1 | 两个版型。0 至 3 倍，决定阵风来得多快，0 关闭风效。单独使用这个选项时默认向右吹，风力为 1。 |
+
+[Claude 风速动图](characters/claude/normal/preview/wind-speed.gif) · [GPT 风速动图](characters/gpt/normal/preview/wind-speed.gif) · [Claude 风速静帧](characters/claude/normal/preview/wind-speed.png) · [GPT 风速静帧](characters/gpt/normal/preview/wind-speed.png)
+
+三栏对照固定同一个姿势，依次为无风、0.55 倍慢风、2 倍快风。两组有风画面风力相同，底部曲线显示头顶发束相对无风时的偏移。倍数表示阵风出现的频率，不对应现实中的米每秒。调整时只改变阵风节奏，发束和挂坠仍按原有惯性响应。音频、口型、眨眼与胸部回弹的时间轴保持不变。
 
 在 Cubism 播放器里，`.physics3.json` 的摆锤响应转头和身体动作，环境风力为零。`studio.py` 离线渲染时先算好整条动作曲线，每秒 30 帧，每帧 6 次阻尼积分，逐帧写入对应参数。风力选项只在离线渲染时生效。关闭风力后还有轻微的待机发丝摆动。模型使用局部二维网格，没有逐根发丝或布料碰撞模拟。
 
@@ -61,6 +108,8 @@ node src/parts.mjs --character gpt --variant normal
 
 ```bash
 .venv/bin/python src/motion_preview.py --character claude --bust 1
+.venv/bin/python src/wind_preview.py --character claude
+.venv/bin/python src/studio.py --character gpt --wind 1 --wind-speed 2 --cues art/stage-cues.json --out characters/gpt/normal/preview/wind.mp4
 .venv/bin/python src/pose_audit.py --character claude --out characters/claude/audit
 bash src/collection-preview.sh characters/claude
 ```
@@ -78,9 +127,12 @@ bash src/collection-preview.sh characters/claude
 .venv/bin/python src/studio.py --audio "旁白.wav" --out output/透明星图讲师.webm
 ```
 
-[制作说明与源码调研](docs/performance-presets.md) · [动态预览](characters/gpt/chibi/preview/A.gif) · [三版试镜](characters/gpt/chibi/choices/choose.jpg) · [离线试镜页](characters/gpt/chibi/choices/choose.html)
+## 旧版样片与制作记录
 
-以下为 v1.0.0 原版模型与渲染流程，原有脚本的默认模型保持不变。
+<details>
+<summary>展开 v1.0.0 的 GPT 娘样片、下载链接、口型与表演参数</summary>
+
+以下命令使用早期 GPT 模型。渲染当前的 GPT 娘或 Claude 娘请使用上方的 [studio.py 命令](#按角色出片)。
 
 ![角色表情，从平静、好奇到闭眼笑和眨眼](output/stills/expressions.jpg)
 
@@ -94,9 +146,7 @@ bash src/collection-preview.sh characters/claude
 
 默认模型 [`GPTChan-Dragon`](output/stills/dragon.jpg) 在紫色虹膜中央保留暖白色四芒星。星瞳跟随视线，眨眼时由眼睑遮住，强调语气时随 `ParamSparkle` 轻微放大。张嘴说话时可见两颗小尖牙。
 
-![同一时刻的两种瞳孔，左边是椭圆瞳，右边是四芒星瞳](output/stills/pupils.jpg)
-
-上图左边是椭圆瞳版，右边是默认星瞳版。两版共用动作与语音时间轴。渲染时加 `--model GPTChan` 可以切换到椭圆瞳版。
+[两种瞳孔对照](output/stills/pupils.jpg)中的两个模型共用动作与语音时间轴。渲染时加 `--model GPTChan` 可以切换到椭圆瞳版。
 
 ## 样片《星星为什么会眨眼？》
 
@@ -203,6 +253,8 @@ bash src/collection-preview.sh characters/claude
 - `src/narrate.py` 和 `src/lipsync.py` 负责逐字对口型和按提示表演（见上一节）。`src/perform.py` 只用于样片，按音量和频段能量估计嘴形。
 - 调研了 [live2d-forge](https://github.com/pengx17/live2d-forge) 的 Nano Banana 3 分层与 .k2d 输出，以及 [image2live2d](https://github.com/Wzhang3912/image2live2d) 的原生二进制导出。此项目使用自定义部件和形变网格，调用后者的 .moc3 写入器。未通过 Gemini 生成素材。中文语音使用 [Kokoro v1.1 中文版](https://k2-fsa.github.io/sherpa/onnx/tts/all/Chinese-English/kokoro-multi-lang-v1_1.html) 的 zf_007。
 
+</details>
+
 ## 在新机器恢复
 
 测试环境为 Linux x86-64、Python 3.12、EGL 和 Mesa llvmpipe。视频图文使用 Noto Sans CJK SC 粗体和 DejaVu Sans Mono。需要这些字体及支持 OpenGL 的系统环境。FFmpeg 由 imageio-ffmpeg 提供。本项目打包时未附带虚拟环境、语音模型权重或第三方 SDK。
@@ -214,7 +266,7 @@ mkdir -p .work output
 .venv/bin/python src/check.py
 ```
 
-用 `src/narrate.py` 对口型时需要以下识别模型（SenseVoice int8，约 230 MB，只用 `model.int8.onnx` 和 `tokens.txt`）：
+使用 `src/studio.py` 或 `src/narrate.py` 对口型需要 SenseVoice int8 识别模型，约 230 MB。渲染器读取其中的 `model.int8.onnx` 和 `tokens.txt`。
 
 ```bash
 curl -fL https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17.tar.bz2 -o .work/sense-voice.tar.bz2
@@ -228,7 +280,12 @@ curl -fL https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/koko
 tar -xjf .work/kokoro.tar.bz2 -C .work
 ```
 
-仅修改部件和模型时需要 Node.js 及构建依赖。以下命令会更新星瞳版的部件布局、PSD 和运行时模型。若手工编辑了 SVG，请跳过生成 SVG 的第二条命令。
+安装完成后，运行 `.venv/bin/python src/studio.py --list` 查看角色和版型，按[渲染命令](#按角色出片)出片。需要修改部件和模型时，再安装 Node.js 及[构建依赖](#工程布局)。
+
+<details>
+<summary>重建 v1.0.0 的星瞳版和椭圆瞳版</summary>
+
+以下命令会更新早期星瞳版的部件布局、PSD 和运行时模型。若手工编辑了 SVG，请跳过生成 SVG 的第二条命令。
 
 ```bash
 uv pip install -r requirements-build.txt
@@ -244,3 +301,9 @@ node src/parts.mjs
 .venv/bin/python src/rig.py
 .venv/bin/python src/check.py --model GPTChan
 ```
+
+</details>
+
+## 角色与素材来源
+
+GPT 娘参考[蓝色大肥鱼档案馆的 ChatGPT 娘](https://fisharchive.cc/characters#chatgpt-full)，Claude 娘参考 [claude_chan_model 的主设定图](https://github.com/tim4431/claude_chan_model/blob/main/references/01-primary/claude-cute-design-sheet.png)。本项目为非官方同人作品。角色设计与原画归各自作者所有，发布或商用前请核实授权。样例旁白使用 [Kokoro](https://k2-fsa.github.io/sherpa/onnx/tts/all/Chinese-English/kokoro-multi-lang-v1_1.html) 合成。
