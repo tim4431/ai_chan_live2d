@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 
-from characters import choose, model_id
+from characters import CLASSIC_MODELS, choose, model_id
 from lesson import cream, dark, label, mint, sky
 from perform import DEFAULT_MODEL, Stage, live2d
 
@@ -78,7 +78,7 @@ def vowel_sheet(models, out, titles=None):
     label(d, (24, 32), "口型对照  /  同一组发音参数", 25)
     for row, (model, title) in enumerate(zip(models, titles or ("原版", "分层版"))):
         regions = FaceRegions.load(model)
-        box = (1404, 1228, 1612, 1372) if model_id(model) == "GPTChan-Classic" else (1424, 1713, 1632, 1857)
+        box = (1404, 1228, 1612, 1372) if model_id(model) in CLASSIC_MODELS else (1424, 1713, 1632, 1857)
         y = 98 + row * 148
         label(d, (24, y + 72), title, 23, (sky, mint)[row])
         with camera(model, 3000) as (stage, default):
@@ -98,7 +98,7 @@ def comparison_sheet(models, out, titles=None):
     examples = [(-30, "I"), (0, "O"), (30, "A")]
     for row, (model, title) in enumerate(zip(models, titles or ("原版", "分层与转头试验版"))):
         regions = FaceRegions.load(model)
-        top = 255 if model_id(model) == "GPTChan-Classic" else 384
+        top = 255 if model_id(model) in CLASSIC_MODELS else 384
         y = 48 + row * 388
         label(d, (18, y - 26), title, 22, (sky, mint)[row])
         label(d, (1532, y - 26), "向左  I     /     正面  O     /     向右  A", 18, cream, "rm")
@@ -125,7 +125,7 @@ def audit(folder, out):
     label(d, (20, 29), "转头与俯仰", 26)
     label(d, (1512, 29), "ParamAngleX    −30     /     0     /     +30", 19, sky, "rm")
     result = dict(model=model_id(folder), poses=0, flips=0, blink_delta=[], yaw={})
-    offset = -132 if result["model"] == "GPTChan-Classic" else 0
+    offset = -132 if result["model"] in CLASSIC_MODELS else 0
     regions = FaceRegions.load(folder)
     eye_rows = regions.eye_rows if regions else slice(420 + offset, 620 + offset)
     with camera(folder, 1080) as (stage, default):

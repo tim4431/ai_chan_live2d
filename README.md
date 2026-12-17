@@ -1,6 +1,6 @@
 # AI 娘 · Live2D 离线视频渲染
 
-给 GPT 娘或 Claude 娘一段中文旁白，离线渲染带口型、视线和表情的讲解视频。四个模型都能输出带场景的 MP4 或透明背景的 WebM，也可以用 `--lesson` 渲染带字幕和示意图的横屏样例课。
+给 GPT 娘或 Claude 娘一段中文旁白，离线渲染带口型、视线和表情的讲解视频。五个模型都能输出带场景的 MP4 或透明背景的 WebM，也可以用 `--lesson` 渲染带字幕和示意图的横屏样例课。
 
 [角色图鉴](#角色图鉴) · [其他形象与早期模型](#其他形象与早期模型) · [安装](#在新机器恢复) · [渲染命令](#按角色出片) · [风速与回弹](#物理与动作)
 
@@ -13,7 +13,7 @@
 | [![GPT 娘正常版，白龙双角、星瞳和双翼](docs/gallery/gpt-normal.jpg)](characters/gpt/normal/preview/E-Idle.png) | [![GPT 娘 Q 版，淡紫四芒星瞳的星图讲师](docs/gallery/gpt-chibi.jpg)](characters/gpt/chibi/choices/A.png) |
 | [GPTChan-Classic](characters/gpt/normal/model) · [讲解画面](characters/gpt/normal/preview/lesson.jpg) · [动图](characters/gpt/normal/preview/E.gif) | [GPTChan-Stage](characters/gpt/chibi/model) · [讲解画面](characters/gpt/chibi/preview/lesson.png) · [动图](characters/gpt/chibi/preview/A.gif) |
 
-白龙保留了四芒星瞳、龙角和尖牙。正常版能看到肩背的双翼，Q 版让眼神和口型在小画面里更清楚。[双版同帧对照](characters/gpt/compare.jpg) · [同步动图](characters/gpt/compare.gif) · [九方向转头](characters/gpt/normal/preview/audit/GPTChan-Classic-angles.jpg)
+白龙保留了四芒星瞳、龙角和尖牙。正常版在腰侧露出小翼，另有双翼展开的[白蔷薇版](#gpt-娘--白蔷薇)。[双版同帧对照](characters/gpt/compare.jpg) · [同步动图](characters/gpt/compare.gif) · [九方向转头](characters/gpt/normal/preview/audit/GPTChan-Classic-angles.jpg)
 
 | Claude 娘 · 正常版 | Claude 娘 · Q 版 |
 | :---: | :---: |
@@ -21,6 +21,14 @@
 | [ClaudeChan-Normal](characters/claude/normal/model) · [讲解画面](characters/claude/normal/preview/lesson.jpg) · [口播近景](characters/claude/normal/preview/talk.png) | [ClaudeChan-Chibi](characters/claude/chibi/model) · [讲解画面](characters/claude/chibi/preview/lesson.jpg) · [口播近景](characters/claude/chibi/preview/talk.png) |
 
 Claude 的两版都采用橙金色虹膜、细椭圆瞳孔和微挑的眼尾。停顿时嘴角放平，提问时轻抬眉毛。[双版同帧对照](characters/claude/compare.jpg) · [同步动图](characters/claude/compare.gif) · [表情特写](characters/claude/expressions.jpg) · [新旧眼神](characters/claude/eyes.jpg) · [角色说明](characters/claude/README.md)
+
+### GPT 娘 · 白蔷薇
+
+[![同一段旁白第 5.9 秒，左为正常版，右为白蔷薇](characters/gpt/rose/preview/compare.jpg)](characters/gpt/rose/preview/talk.png)
+
+用 `--character gpt --variant rose` 选择 [GPTChan-Rose](characters/gpt/rose/model)。在正常版的基础上换成白缎心形领、蔷薇颈饰和水晶垂链。淡紫龙翼从肩背两侧展开，随呼吸起伏。说话时能看到弧形上牙和两颗小尖牙。
+
+[口播动图](characters/gpt/rose/preview/talk.gif) · [牙齿与口型对照](characters/gpt/rose/preview/audit/vowels.png) · [讲解画面](characters/gpt/rose/preview/lesson.jpg) · [分层与重建](characters/gpt/rose/preview/README.md)
 
 ## 其他形象与早期模型
 
@@ -53,7 +61,7 @@ Claude 的两版都采用橙金色虹膜、细椭圆瞳孔和微挑的眼尾。�
 | [GPTChan-Dragon](characters/gpt/legacy/GPTChan-Dragon) | 四芒星瞳与龙牙，v1.0.0 样片使用的角色 | [星瞳近景](output/stills/stars.jpg) · [动图](output/stills/preview.gif) |
 | [GPTChan-Speech](characters/gpt/legacy/GPTChan-Speech) | 独立上牙、龙牙和舌头，支持分层口型 | [讲解表情](output/study/narration.jpg) · [元音对照](output/study/vowels.png) · [制作记录](docs/forge-langcore.md) |
 
-仓库包含以上 3 个早期模型和图鉴中的 4 个现行模型。[v1.0.0 下载页](https://github.com/tim4431/ai_chan_live2d/releases/tag/v1.0.0) 仅收录早期 GPT 素材。当前两位角色的分层工程可按[工程布局](#工程布局)中的命令在本地生成。
+仓库包含以上 3 个早期模型和图鉴中的 5 个现行模型。[v1.0.0 下载页](https://github.com/tim4431/ai_chan_live2d/releases/tag/v1.0.0) 仅收录早期 GPT 素材。当前两位角色的分层工程可按[工程布局](#工程布局)中的命令在本地生成。
 
 ## 按角色出片
 
@@ -64,6 +72,7 @@ Claude 的两版都采用橙金色虹膜、细椭圆瞳孔和微挑的眼尾。�
 .venv/bin/python src/studio.py --character claude --variant normal --wind 0.4 --bust 1 --lesson --out output/claude.mp4
 .venv/bin/python src/studio.py --character claude --variant chibi --audio "旁白.wav" --out output/claude.webm
 .venv/bin/python src/studio.py --character gpt --variant normal --lesson --out output/lesson.mp4
+.venv/bin/python src/studio.py --character gpt --variant rose --cues art/stage-cues.json --out output/rose.mp4
 .venv/bin/python src/studio.py --character gpt --variant chibi --audio "旁白.wav" --out output/talk.webm
 .venv/bin/python src/check.py --character gpt --variant normal
 ```
@@ -72,7 +81,7 @@ Claude 的两版都采用橙金色虹膜、细椭圆瞳孔和微挑的眼尾。�
 
 ## 工程布局
 
-- `characters/<角色>/character.json` 登记角色名和两个模型文件名。每个版型的 `art/` 放底图和分层稿，`model/` 放 Cubism 运行时模型，`preview/` 放该版预览与本地成片。
+- `characters/<角色>/character.json` 登记角色名和各版模型文件名。每个版型的 `art/` 放底图和分层稿，`model/` 放 Cubism 运行时模型，`preview/` 放该版预览与本地成片。
 - `characters/gpt/legacy/` 保留早期模型。`characters/gpt/chibi/choices/` 保留星图讲师的试镜页。
 - `art/` 共用场景、样例旁白、表演提示和预设。`src/` 是共用渲染和构建脚本。`output/` 存放本地交付包和临时导出。
 - Git 保存底图、脚本、运行时模型和轻量预览。PSD、SVG、视频和工程包留在本地。下载 Git 副本后，使用 Node.js 22 和构建依赖重建可编辑分层稿。已有手工编辑的 SVG 时跳过生成 SVG 的命令。
@@ -84,17 +93,19 @@ node src/parts.mjs --character gpt --variant normal
 .venv/bin/python src/pack.py --character gpt --variant normal --media
 ```
 
-打包前要先生成要收录的各版分层稿。打包命令省略 `--variant` 可同时打包正常版和 Q 版。省略 `--media` 可排除视频。
+打包前要先生成要收录的各版分层稿。打包命令省略 `--variant` 可打包该角色登记的全部版型。省略 `--media` 可排除视频。
 
 ## 物理与动作
 
-两位角色的正常版都有独立的胸部横向和纵向回弹。转身、点头和呼吸产生的加速度驱动两组阻尼弹簧。`ParamBustX` 和 `ParamBustY` 控制衣服内部的网格，外沿跟随躯干。Q 版只保留整体呼吸和转身。
+两位角色的正常版和 GPT 娘白蔷薇版都有独立的胸部横向和纵向回弹。转身、点头和呼吸产生的加速度驱动两组阻尼弹簧。`ParamBustX` 和 `ParamBustY` 控制衣服内部的网格，外沿跟随躯干。Q 版只保留整体呼吸和转身。
+
+GPT 娘正常版和白蔷薇版的横向、纵向回弹幅度均已减小 30%。调整直接作用于模型网格，Cubism 播放和离线渲染都生效。回弹节奏和呼吸幅度保持不变。
 
 | 离线渲染选项 | 默认 | 用法 |
 | --- | --- | --- |
-| `--bust` | 1 | 正常版。0 关闭独立回弹，0.5 减弱，2 最强。 |
-| `--wind` | 0 | 两个版型。−1 至 1，负数向画面左吹，正数向右吹。风力随时间起伏，发梢、侧发和挂坠分别响应。 |
-| `--wind-speed` | 1 | 两个版型。0 至 3 倍，决定阵风来得多快，0 关闭风效。单独使用这个选项时默认向右吹，风力为 1。 |
+| `--bust` | 1 | 正常版和白蔷薇版。0 关闭独立回弹，0.5 减弱，2 最强。 |
+| `--wind` | 0 | 各版通用。−1 至 1，负数向画面左吹，正数向右吹。风力随时间起伏，发梢、侧发和挂坠分别响应。 |
+| `--wind-speed` | 1 | 各版通用。0 至 3 倍，决定阵风来得多快，0 关闭风效。单独使用这个选项时默认向右吹，风力为 1。 |
 
 [Claude 风速动图](characters/claude/normal/preview/wind-speed.gif) · [GPT 风速动图](characters/gpt/normal/preview/wind-speed.gif) · [Claude 风速静帧](characters/claude/normal/preview/wind-speed.png) · [GPT 风速静帧](characters/gpt/normal/preview/wind-speed.png)
 
@@ -102,7 +113,7 @@ node src/parts.mjs --character gpt --variant normal
 
 在 Cubism 播放器里，`.physics3.json` 的摆锤响应转头和身体动作，环境风力为零。`studio.py` 离线渲染时先算好整条动作曲线，每秒 30 帧，每帧 6 次阻尼积分，逐帧写入对应参数。风力选项只在离线渲染时生效。关闭风力后还有轻微的待机发丝摆动。模型使用局部二维网格，没有逐根发丝或布料碰撞模拟。
 
-[Claude 回弹对照](characters/claude/normal/preview/motion.gif) · [GPT 回弹对照](characters/gpt/normal/preview/motion.gif) · [Claude 风力对照](characters/claude/normal/preview/wind.gif)
+[Claude 回弹对照](characters/claude/normal/preview/motion.gif) · [GPT 原版回弹对照](characters/gpt/normal/preview/motion.gif) · [白蔷薇回弹对照](characters/gpt/rose/preview/motion.gif) · [Claude 风力对照](characters/claude/normal/preview/wind.gif)
 
 用同一段旁白对照关闭和开启回弹的画面，或检查不同角度下的眨眼与口型。
 

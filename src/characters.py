@@ -5,7 +5,9 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-VARIANTS = ("normal", "chibi")
+VARIANTS = {"normal": "正常版", "chibi": "Q 版", "rose": "白蔷薇"}
+NORMAL_VARIANTS = ("normal", "rose")
+CLASSIC_MODELS = ("GPTChan-Classic", "GPTChan-Rose")
 ROOT = Path("characters")
 
 

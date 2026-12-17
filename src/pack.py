@@ -87,7 +87,7 @@ def project(root, models, media):
 def quick_start(character, info):
     variant = next(iter(info["models"]))
     entries = "\n".join(
-        f"- {'正常版' if key == 'normal' else 'Q 版'} `characters/{character}/{key}/model/{model}.model3.json`"
+        f"- {VARIANTS[key]} `characters/{character}/{key}/model/{model}.model3.json`"
         for key, model in info["models"].items()
     )
     return f"""# {info["name"]} · Live2D 离线渲染
@@ -108,8 +108,8 @@ tar -xjf .work/sense-voice.tar.bz2 -C .work
 ```
 
 示例课件的字幕和示意图与自带旁白同步。换用自己的录音时，可直接渲染透明角色。
-正常版支持胸部惯性参数 `--bust`，默认 1，设 0 关闭，最大 2。Q 版保留整体呼吸。
-两版均支持风效，默认无风。`--wind` 从 −1（向左）到 1（向右），绝对值控制风力。
+正常比例模型支持胸部惯性参数 `--bust`，默认 1，设 0 关闭，最大 2。Q 版保留整体呼吸。
+各版均支持风效，默认无风。`--wind` 从 −1（向左）到 1（向右），绝对值控制风力。
 `--wind-speed` 是阵风节奏的倍数，范围 0 至 3。单独使用时向右吹，设为 0 关闭。
 试用 `--wind 0.8 --wind-speed 0.55` 与 `--wind 0.8 --wind-speed 2` 对比慢风和快风。
 
@@ -123,7 +123,9 @@ def pack(character, variant, media, out):
     root = ROOT / character
     manifest = checked(root / "character.json")
     info = json.loads(manifest.read_text(encoding="utf-8"))
-    selected = (variant,) if variant else VARIANTS
+    selected = (variant,) if variant else tuple(info["models"])
+    if not selected or set(selected) - VARIANTS.keys():
+        raise ValueError(f"Invalid variants in {manifest}: {selected}")
     missing = set(selected) - info["models"].keys()
     if missing:
         raise ValueError(f"Missing variants in {manifest}: {sorted(missing)}")
@@ -165,7 +167,7 @@ if __name__ == "__main__":
         "--character", required=True, help="Character ID, e.g. gpt or claude"
     )
     parser.add_argument(
-        "--variant", choices=VARIANTS, help="Omit to package both versions"
+        "--variant", choices=VARIANTS, help="Omit to package all versions of the character"
     )
     parser.add_argument(
         "--media", action="store_true", help="Include preview MP4 and WebM files"

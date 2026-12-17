@@ -1,6 +1,7 @@
 // Texture primitives in the 1254px character coordinate system. Each group is
 // a separate Cubism drawable. The moving sclera masks its iris at render time.
 import {align,portrait} from './amber.mjs'
+import {wings,teeth} from './rose.mjs'
 import {existsSync,readFileSync,writeFileSync} from 'node:fs'
 import {parseArgs} from 'node:util'
 const {values: opts}=parseArgs({options:{
@@ -11,15 +12,16 @@ if([opts.classic,opts.stage,opts.speech,opts.dragon,opts.variant].filter(Boolean
   throw new Error('Select just one variant')
 const character=opts.character??'gpt'
 const variant=opts.variant??(opts.stage?'chibi':opts.classic||opts.character?'normal':null)
-if(!/^[a-z0-9_-]+$/.test(character) || (variant && !['normal','chibi'].includes(variant)))
-  throw new Error('Expected --character ID --variant normal|chibi')
+if(!/^[a-z0-9_-]+$/.test(character) || (variant && !['normal','chibi','rose'].includes(variant)))
+  throw new Error('Expected --character ID --variant normal|chibi|rose')
 if(opts.character && (opts.speech||opts.dragon)) throw new Error('Legacy GPT models have no --character')
 const folder=variant ? `characters/${character}/${variant}/art` : null
 if(folder && !JSON.parse(readFileSync(`characters/${character}/character.json`)).models[variant])
   throw new Error('Unknown character variant')
 const rig=folder && existsSync(folder+'/rig.json') ? JSON.parse(readFileSync(folder+'/rig.json')) : null
 const amber=rig?.style==='amber'
-const classic=variant==='normal'
+const rose=variant==='rose'
+const classic=variant==='normal'||rose
 const stage=Boolean(variant)
 const speech=stage || process.argv.includes('--speech')
 const dragon=speech || process.argv.includes('--dragon')
@@ -36,9 +38,9 @@ function register(id){
     return [sx,slant,0,sy,cx-sx*x,cy-sy*y-slant*x]
   }
   if(amber) return align(rig,id,place)
-  if(/^(Mouth|Lip)/.test(id)) return place(639,722,634,510,.744,.644)
+  if(/^(Mouth|Lip)/.test(id)) return place(639,722,634,510,.744,rose ? .73 : .644)
   if(/^(Blush|Scales)/.test(id)) return place(637,664,631,462,.66,.57)
-  if(/^(HeadBody|Drop|TopLock|Bodice)/.test(id)) return [1,0,0,1,0,0]
+  if(/^(HeadBody|Drop|TopLock|Bodice|Wing)/.test(id)) return [1,0,0,1,0,0]
   const x=637-side*106, cx=631-side*70
   const dy=side===1?0:-2
   if(id.startsWith('Brow')) return place(x,493+dy,cx,365,.66,.60)
@@ -77,6 +79,7 @@ if(amber){
   portrait(rig,classic,{add,crop,grad,path,oval})
 }else{
 if(classic){
+  if(rose) wings({add,grad,path})
   const base='M0 1254 V0 H533 V115 H718 V0 H1254 V1254Z'
   const strand=grad('ivory',[['#f7f1ff'],['#e3d6f5'],['#ece5fc']])
   const tassel='M821 492 H843 L869 545 V566 H855 L856 586 H807 L810 542Z'
@@ -158,13 +161,18 @@ eye('L')
 // Fine tapered lip corners, soft tongue, and a small lower-lip glint.
 if(speech){
   // MouthOpen is also the Cubism clipping source. The rim is drawn last.
-  const opening='M605 725 C605 716 620 715 639 715 C658 715 673 716 673 725 C673 738 656 751 639 751 C622 751 605 738 605 725Z'
+  const opening=rose
+    ? 'M605 731 C605 720 620 715 639 715 C658 715 673 720 673 731 C673 744 658 751 639 751 C620 751 605 744 605 731Z'
+    : 'M605 725 C605 716 620 715 639 715 C658 715 673 716 673 725 C673 738 656 751 639 751 C622 751 605 738 605 725Z'
   add('MouthOpen',path(opening,lip),true)
   add('MouthTongue',path('M606 748 Q612 730 631 729 Q639 730 647 729 Q666 730 672 748 L672 760 H606Z',tongue)+
     oval(628,735,5,1.6,'#ffdbcb'),true)
-  if(!amber) add('MouthFangs',path('M615 714 Q616 722 620 726 Q624 721 625 714 M653 714 Q654 721 658 726 Q662 722 663 714Z','#fff9fa'),true)
-  add('MouthTeeth',path('M606 706 H672 V717 Q639 720 606 717Z','#fff9fa')+
-    path('M606 714 Q639 712 672 714 V717 Q639 715 606 717Z','#ead7e6'),true)
+  if(rose) teeth({add,grad,path})
+  else {
+    if(!amber) add('MouthFangs',path('M615 714 Q616 722 620 726 Q624 721 625 714 M653 714 Q654 721 658 726 Q662 722 663 714Z','#fff9fa'),true)
+    add('MouthTeeth',path('M606 706 H672 V717 Q639 720 606 717Z','#fff9fa')+
+      path('M606 714 Q639 712 672 714 V717 Q639 715 606 717Z','#ead7e6'),true)
+  }
   add('MouthRim',path(opening,'none','#873550',2.25),true)
 } else add('MouthOpen',path('M606 717 C618 712 624 714 639 714 C653 714 662 712 672 717 C668 739 654 751 639 751 C621 751 610 737 606 717Z',lip,'#843149',2.3)+
   path('M614 732 Q634 719 664 733 Q654 749 639 749 Q623 748 614 732',tongue)+

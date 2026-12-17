@@ -1,7 +1,7 @@
 """Build a native Cubism 3 bundle from named SVG groups on a 1000-unit stage."""
 
 import argparse
-from characters import VARIANTS, choose
+from characters import NORMAL_VARIANTS, VARIANTS, choose
 from types import SimpleNamespace
 from image2live2d.irr.schema import PhysicsRig
 from image2live2d.backends.live2d.physics3 import physics3
@@ -33,6 +33,7 @@ CLASSIC = "GPTChan-Classic"
 SPEECH_MODELS = ("GPTChan-Speech", "GPTChan-Stage", CLASSIC)
 registration = {}
 PROFILE = None
+ROSE = False
 SCALE = 2
 SIZE = 4096
 
@@ -121,6 +122,8 @@ def pack(data):
 
 
 def bindings(name):
+    if name.startswith("Wing"):
+        return ["BodyAngleX", "Breath"]
     if name == "Bodice":
         return ["BodyAngleX", "Breath", "BustX", "BustY"]
     use = ["AngleX", "AngleY", "AngleZ"]
@@ -182,6 +185,8 @@ def articulate(name, x, y, opening, form, rounding):
             # Reveal the tips gradually. Even in a narrow I they must
             # never reach the lower lip or stretch to follow the tongue.
             y -= max(0, 11 - 18 * opening)
+        elif ROSE:
+            y -= max(0, 3 - 4 * opening)
         show *= min(1.0, opening / 0.22) * (1 - rounding)
     elif name == "MouthTongue":
         x = 639 + (x - 639) * (0.94 - 0.21 * rounding)
@@ -192,6 +197,8 @@ def articulate(name, x, y, opening, form, rounding):
         y = top + (y - 715) * max(0.02, (bottom - top) / 36)
     corner = np.minimum(((x - 639) / (34 * scale)) ** 2, 1)
     lift = (0.6 + 5 * form) if PROFILE else (3 + 7 * form)
+    if ROSE:
+        lift = .5 + 6 * form
     y -= (1 - rounding) * lift * corner
     # Shape an O without pinching the corners at the upper edge.
     if name in ("MouthOpen", "MouthRim"):
@@ -330,9 +337,14 @@ def bodice(x, y, p):
         w = band * smooth((x - 418) / 72) * smooth((839 - x) / 73)
         # The narrow centre seam stretches less than the fabric on either side.
         w *= 1 - .24 * np.exp(-((x - 632) / 39) ** 2)
+        if ROSE:
+            # Keep the hanging crystal attached to its chain above the neckline.
+            w *= 1 - np.exp(-((x - 634) / 40) ** 4) * smooth((867 - y) / 42)
         dx, dy = 1.6 * torso * p["BodyAngleX"], -9 * torso * p["Breath"]
         ox, oy, s = -13, 17, .816
-        travel = 17.8
+        # Classic and Rose share 70% of the original excursion on both axes.
+        # Scale the mesh once so Cubism physics and offline playback agree.
+        travel = 17.8 * .70
     side = np.tanh((x - 632) / 100)
     dx += w * travel * (.62 * p["BustX"] + .09 * side * p["BustY"])
     dy += w * travel * (p["BustY"] + .20 * side * p["BustX"])
@@ -347,6 +359,15 @@ def pose(n, x, y, p):
         y = ((y - cy) / scale - dy0 - skew * x) / sy
         if n == "Bodice":
             return bodice(x, y, p)
+        if n.startswith("Wing"):
+            # The hidden root follows the shoulder. Lift the outer span on
+            # inhalation, and foreshorten the far wing on a turn.
+            side = 1 if n == "WingL" else -1
+            span = smooth((side * (x - 627) - 230) / 365)
+            turn, air = p["BodyAngleX"], p["Breath"]
+            x += (1.6 - 2.4 * span) * turn + side * 9 * span * (air - .5)
+            y -= 9 * air + span * (36 * (air - .5) + side * turn)
+            return cx + scale * x, cy + scale * y, 1.
     else:
         x, y = (x - 19.72) / 0.766, (y - 39.44) / 0.766
 
@@ -775,7 +796,8 @@ if __name__ == "__main__":
     if args.character or args.variant or args.classic or args.stage:
         style = args.variant or ("chibi" if args.stage else "normal")
         actor = choose(parser, args.character or "gpt", style)
-        args.stage, args.classic = style == "chibi", style == "normal"
+        ROSE = style == "rose"
+        args.stage, args.classic = style == "chibi", style in NORMAL_VARIANTS
         spec = actor.art / "rig.json"
         if spec.exists():
             PROFILE = json.loads(spec.read_text())

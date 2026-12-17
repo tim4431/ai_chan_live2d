@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 
-from characters import choose
+from characters import NORMAL_VARIANTS, choose
 from inertia import bust_tracks, wind_tracks
 from lesson import font
 from perform import FF, FPS, SIZE, Stage
@@ -121,5 +121,6 @@ def preview(actor):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--character", required=True)
+    parser.add_argument("--variant", choices=NORMAL_VARIANTS, default="normal")
     args = parser.parse_args()
-    preview(choose(parser, args.character, "normal"))
+    preview(choose(parser, args.character, args.variant))

@@ -8,7 +8,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 import numpy as np
 
-from characters import choose
+from characters import NORMAL_VARIANTS, choose
 from inertia import bust_tracks
 from lesson import font
 from perform import Encode, Stage, FPS, FF
@@ -95,8 +95,9 @@ def preview(actor, strength):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--character", required=True)
+    parser.add_argument("--variant", choices=NORMAL_VARIANTS, default="normal")
     parser.add_argument("--bust", type=float, default=1.0)
     args = parser.parse_args()
     if not 0 < args.bust <= 2:
         parser.error("The right-hand preview needs positive strength, at most 2")
-    preview(choose(parser, args.character, "normal"), args.bust)
+    preview(choose(parser, args.character, args.variant), args.bust)

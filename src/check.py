@@ -5,13 +5,44 @@ from pathlib import Path
 
 import numpy as np
 
-from characters import VARIANTS, choose, model_id
+from characters import CLASSIC_MODELS, VARIANTS, choose, model_id
 from inertia import bust_tracks, wind_tracks
 from lesson import Lesson
 from perform import DEFAULT_MODEL, FPS, Stage, envelope, performance
 from pose_audit import FaceRegions, determinants
 
 BODICE_PARAMS = {"BustX", "BustY"}
+
+
+def check_rose(stage):
+    """Check wing travel at both turn limits and the two visible canine tips."""
+    model = stage.m
+    rest = {k[5:]: model.GetParamDefaultById(k) for k in stage.ids}
+    wings = [model.GetDrawableIds().index("MeshWing" + side) for side in "RL"]
+    for turn in (-10, 10):
+        for wing in wings:
+            lifts = []
+            for breath in (0, 1):
+                stage.paint(dict(rest, BodyAngleX=turn, Breath=breath))
+                xy = np.asarray(model.GetDrawableVertices(wing)).reshape(-1, 2)
+                assert np.max(np.abs(xy)) < 1, "Wing leaves the canvas"
+                lifts.append(xy[:, 1])
+            assert np.ptp(lifts[1] - lifts[0]) > .03, "Wing tip should lift more than the root"
+
+    part = model.GetPartIds().index("PartMouthFangs")
+    for opening, rounding in ((0, 0), (1, 1), (1, 0)):
+        pose = dict(rest, MouthOpenY=opening, Round=rounding)
+        visible = np.asarray(stage.draw(pose), dtype=int)
+        model.SetPartOpacity(part, 0)
+        delta = np.abs(visible - np.asarray(stage.draw(pose))).max(axis=2)
+        model.SetPartOpacity(part, 1)
+        _, x = np.where(delta > 10)
+        if not opening or rounding:
+            assert not x.size, "Canines visible through closed or pursed lips"
+        else:
+            assert (x < stage.n / 2).any() and (x > stage.n / 2).any(), "Missing canine"
+    stage.paint(rest)
+    print("Verified both wing meshes and canine visibility.")
 
 
 def check_bodice(stage):
@@ -215,19 +246,23 @@ def main():
     try:
         m = stage.m
         meshes = set(m.GetDrawableIds())
-        classic = (Path(args.model) / "GPTChan-Classic.model3.json").is_file()
+        name = model_id(args.model)
+        classic = name in CLASSIC_MODELS
         eye_rows = slice(334, 448) if classic else slice(440, 612)
         if regions:
             eye_rows = regions.eye_rows
-        studio = amber or classic or (Path(args.model) / "GPTChan-Stage.model3.json").is_file()
-        speech = studio or (Path(args.model) / "GPTChan-Speech.model3.json").is_file()
-        normal = classic or model_id(args.model) == "ClaudeChan-Normal"
+        studio = amber or classic or name == "GPTChan-Stage"
+        speech = studio or name == "GPTChan-Speech"
+        normal = classic or name == "ClaudeChan-Normal"
         bodice = "MeshBodice" in meshes
         assert bodice == normal, "Only normal variants should have bodice controls"
         controls = {k[5:] for k in stage.ids} & BODICE_PARAMS
         assert controls == (BODICE_PARAMS if bodice else set()), "Incomplete bodice rig"
         assert len(stage.ids) == (25 if amber else 27 if studio else 22) + len(controls)
         base_meshes = 24 if amber else 30 if studio else 23 if speech else 19
+        if name == "GPTChan-Rose":
+            base_meshes += 2
+            check_rose(stage)
         assert len(meshes) == base_meshes + int(bodice)
         if speech:
             for part in ("Open", "Tongue", "Teeth", "Rim", "Line"):
@@ -284,7 +319,7 @@ def main():
         if regions:
             check_oval_pupils(stage, regions)
             print("Verified both oval pupils and visible gaze tracking.")
-        elif model_id(args.model) == "GPTChan-Dragon" or speech:
+        elif name == "GPTChan-Dragon" or speech:
             check_star_pupils(stage, classic)
             print("Verified persistent star pupils, dilation and gaze tracking.")
         print("Verified native mesh count, parameters, expressions, and iris clipping.")

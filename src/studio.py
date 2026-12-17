@@ -10,7 +10,7 @@ import numpy as np
 from PIL import Image
 
 import lipsync
-from characters import VARIANTS, catalog, choose
+from characters import NORMAL_VARIANTS, VARIANTS, catalog, choose
 from inertia import bust_tracks, spring, wind_tracks
 from narrate import LIMITS, MOODS, Performance, frame
 from perform import FPS, SIZE, Encode, Stage
@@ -247,7 +247,7 @@ def run():
         "--bust",
         type=float,
         default=1.0,
-        help="Normal variant chest inertia, 0 to 2 (default: 1, 0 disables)",
+        help="Normal and rose chest inertia, 0 to 2 (default: 1, 0 disables)",
     )
     ap.add_argument("--audio", type=Path, default=Path("art/story.wav"))
     ap.add_argument(
@@ -297,7 +297,7 @@ def run():
     cues = json.loads(args.cues.read_text()) if args.cues else {}
     take = Take(recording(args.audio, cues), cues, choice, character=actor.key)
     take.track.update(wind_tracks(take.track, args.wind, FPS, speed=args.wind_speed))
-    if actor.variant == "normal":
+    if actor.variant in NORMAL_VARIANTS:
         take.track.update(bust_tracks(take.track, args.bust, FPS))
     lesson = lesson_scene(choice["scene"], actor.name) if args.lesson else None
     size = (1920, SIZE) if lesson else (args.size, args.size)
